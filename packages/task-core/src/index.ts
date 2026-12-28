@@ -44,3 +44,14 @@ export {
   toDataGridScalar,
 } from './adapters/data-grid-adapter.js';
 export type { ServerQueryResponseShape } from './adapters/data-grid-adapter.js';
+export { normalizeTaskPriority, rowToTaskViewModel } from './adapters/task-types.js';
+export type { TaskPriority, TaskViewModel } from './adapters/task-types.js';
+export {
+  KANBAN_TO_TASK_PRIORITY,
+  TASK_TO_KANBAN_PRIORITY,
+  createKanbanOnItemChange,
+  kanbanChangeToCommand,
+  taskToKanbanCard,
+} from './adapters/kanban-adapter.js';
+export type { TaskMoveCommand } from './adapters/kanban-adapter.js';
+export { ganttChangeToCommand, milestoneToMarker, taskToGanttTask } from './adapters/gantt-adapter.js';
