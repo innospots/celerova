@@ -146,6 +146,12 @@ function likeClause(col: string): string {
   return String.raw`${col} LIKE ? ESCAPE '\'`;
 }
 
+function assertBindableScalar(v: unknown): void {
+  if (v === null || typeof v === 'string' || typeof v === 'boolean' || typeof v === 'bigint') return;
+  if (typeof v === 'number' && Number.isFinite(v)) return;
+  throw new TypeError('Filter value must be a bindable scalar');
+}
+
 function compileScalarOp(
   col: string,
   op: string,
@@ -154,31 +160,42 @@ function compileScalarOp(
 ): CompiledFilter {
   switch (op) {
     case 'eq':
+      assertBindableScalar(value);
       return { sql: `${col} = ?`, params: [value] };
     case 'ne':
+      assertBindableScalar(value);
       return { sql: `${col} <> ?`, params: [value] };
     case 'contains':
+      assertBindableScalar(value);
       return { sql: likeClause(col), params: [`%${escapeLike(String(value))}%`] };
     case 'startsWith':
+      assertBindableScalar(value);
       return { sql: likeClause(col), params: [`${escapeLike(String(value))}%`] };
     case 'gt':
+      assertBindableScalar(value);
       return { sql: `${col} > ?`, params: [value] };
     case 'gte':
+      assertBindableScalar(value);
       return { sql: `${col} >= ?`, params: [value] };
     case 'lt':
+      assertBindableScalar(value);
       return { sql: `${col} < ?`, params: [value] };
     case 'lte':
+      assertBindableScalar(value);
       return { sql: `${col} <= ?`, params: [value] };
     case 'between': {
       if (!Array.isArray(value) || value.length !== 2 || isMissingValue(value[0]) || isMissingValue(value[1])) {
         throw new QueryPolicyError('between-requires-two-values', fieldIdForError);
       }
+      assertBindableScalar(value[0]);
+      assertBindableScalar(value[1]);
       return { sql: `${col} BETWEEN ? AND ?`, params: [value[0], value[1]] };
     }
     case 'in':
     case 'notIn': {
       if (!Array.isArray(value)) throw new QueryPolicyError('in-requires-array', fieldIdForError);
       if (value.length === 0) return { sql: op === 'in' ? '1=0' : '1=1', params: [] };
+      for (const item of value) assertBindableScalar(item);
       const placeholders = value.map(() => '?').join(', ');
       return { sql: `${col} ${op === 'in' ? 'IN' : 'NOT IN'} (${placeholders})`, params: value.slice() };
     }
@@ -193,8 +210,14 @@ export function compileFilterAst(
   actor: QueryActorContext,
   now: Date = new Date(),
 ): CompiledFilter {
-  if (!ast) return { sql: '1=1', params: [] };
+  if (ast === undefined) return { sql: '1=1', params: [] };
+  if (typeof ast !== 'object' || ast === null || Array.isArray(ast)) {
+    throw new TypeError('Filter AST node must be an object');
+  }
   if (ast.kind === 'cond') return compileCond(ast, fields, actor, now);
+  if (ast.kind !== 'group' || (ast.op !== 'and' && ast.op !== 'or') || !Array.isArray(ast.children)) {
+    throw new TypeError('Invalid filter group node');
+  }
   if (ast.children.length === 0) return { sql: '1=1', params: [] };
   const parts = ast.children.map((c) => compileFilterAst(c, fields, actor, now));
   return {
@@ -215,7 +238,7 @@ export function compileQuerySpec(
   const parts: string[] = [];
   const params: unknown[] = [];
 
-  if (spec.filter) {
+  if (spec.filter !== undefined) {
     const compiled = compileFilterAst(spec.filter, fields, actor, now);
     parts.push(compiled.sql);
     params.push(...compiled.params);

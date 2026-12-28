@@ -83,12 +83,55 @@ export function createTaskHandlers(deps: {
     if (spec.groupBy !== undefined && !Array.isArray(spec.groupBy)) {
       return { status: 400, body: { error: 'invalid_query' } };
     }
-    let compiled;
     try {
-      compiled = compileQuerySpec(spec, deps.fields, actor, {
+      const compiled = compileQuerySpec(spec, deps.fields, actor, {
         searchColumns: deps.searchColumns,
         maxLimit: 200,
       });
+
+      const { whereSql, params, orderBySql, limit, offset } = compiled;
+      const global = countAndTotals(whereSql, params);
+      const isGrouped = compiled.groupByColumns.length > 0 && spec.groupBy !== undefined && spec.groupBy.length > 0;
+
+      if (isGrouped && spec.groupKey === undefined) {
+        const col0 = compiled.groupByColumns[0]!;
+        const groupRows = db
+          .prepare(
+            `SELECT ${col0} AS gval, COUNT(*) AS cnt, SUM(estimate) AS est FROM task WHERE ${whereSql} GROUP BY ${col0}`,
+          )
+          .all(...params) as Array<{ gval: unknown; cnt: number; est: number | null }>;
+        const groups = groupRows.map((g) => {
+          const isEmpty = g.gval === null || g.gval === undefined || g.gval === '';
+          return {
+            key: isEmpty ? EMPTY_GROUP_KEY : String(g.gval),
+            value: isEmpty ? null : (g.gval as string | number),
+            label: isEmpty ? 'Unset' : String(g.gval),
+            count: Number(g.cnt),
+            totals: { estimate: g.est ?? null },
+          };
+        });
+        return { status: 200, body: { rows: [], rowCount: global.rowCount, totals: global.totals, groups, summary: global.summary } };
+      }
+
+      if (isGrouped && spec.groupKey !== undefined) {
+        const col0 = compiled.groupByColumns[0]!;
+        const seg = spec.groupKey.split(GROUP_PATH_SEP)[0]!;
+        const isEmptySeg = seg === EMPTY_GROUP_KEY;
+        const segSql = isEmptySeg ? `(${col0} IS NULL OR ${col0} = '')` : `${col0} = ?`;
+        const childWhere = `(${whereSql}) AND ${segSql}`;
+        const childParams = isEmptySeg ? [...params] : [...params, seg];
+        const childRowCount = (
+          db.prepare(`SELECT COUNT(*) AS c FROM task WHERE ${childWhere}`).get(...childParams) as { c: number }
+        ).c;
+        const rows = queryRows(childWhere, orderBySql, childParams, limit, offset);
+        return {
+          status: 200,
+          body: { rows, rowCount: childRowCount, totals: global.totals, summary: global.summary },
+        };
+      }
+
+      const rows = queryRows(whereSql, orderBySql, params, limit, offset);
+      return { status: 200, body: { rows, rowCount: global.rowCount, totals: global.totals, summary: global.summary } };
     } catch (err) {
       if (err instanceof QueryPolicyError) {
         return {
@@ -96,52 +139,11 @@ export function createTaskHandlers(deps: {
           body: { error: 'query_policy', reason: err.reason, ...(err.fieldId ? { fieldId: err.fieldId } : {}) },
         };
       }
-      return { status: 400, body: { error: 'invalid_query' } };
+      if (err instanceof TypeError || err instanceof RangeError) {
+        return { status: 400, body: { error: 'invalid_query' } };
+      }
+      throw err;
     }
-
-    const { whereSql, params, orderBySql, limit, offset } = compiled;
-    const global = countAndTotals(whereSql, params);
-    const isGrouped = compiled.groupByColumns.length > 0 && spec.groupBy !== undefined && spec.groupBy.length > 0;
-
-    if (isGrouped && spec.groupKey === undefined) {
-      const col0 = compiled.groupByColumns[0]!;
-      const groupRows = db
-        .prepare(
-          `SELECT ${col0} AS gval, COUNT(*) AS cnt, SUM(estimate) AS est FROM task WHERE ${whereSql} GROUP BY ${col0}`,
-        )
-        .all(...params) as Array<{ gval: unknown; cnt: number; est: number | null }>;
-      const groups = groupRows.map((g) => {
-        const isEmpty = g.gval === null || g.gval === undefined || g.gval === '';
-        return {
-          key: isEmpty ? EMPTY_GROUP_KEY : String(g.gval),
-          value: isEmpty ? null : (g.gval as string | number),
-          label: isEmpty ? 'Unset' : String(g.gval),
-          count: Number(g.cnt),
-          totals: { estimate: g.est ?? null },
-        };
-      });
-      return { status: 200, body: { rows: [], rowCount: global.rowCount, totals: global.totals, groups, summary: global.summary } };
-    }
-
-    if (isGrouped && spec.groupKey !== undefined) {
-      const col0 = compiled.groupByColumns[0]!;
-      const seg = spec.groupKey.split(GROUP_PATH_SEP)[0]!;
-      const isEmptySeg = seg === EMPTY_GROUP_KEY;
-      const segSql = isEmptySeg ? `(${col0} IS NULL OR ${col0} = '')` : `${col0} = ?`;
-      const childWhere = `(${whereSql}) AND ${segSql}`;
-      const childParams = isEmptySeg ? [...params] : [...params, seg];
-      const childRowCount = (
-        db.prepare(`SELECT COUNT(*) AS c FROM task WHERE ${childWhere}`).get(...childParams) as { c: number }
-      ).c;
-      const rows = queryRows(childWhere, orderBySql, childParams, limit, offset);
-      return {
-        status: 200,
-        body: { rows, rowCount: childRowCount, totals: global.totals, summary: global.summary },
-      };
-    }
-
-    const rows = queryRows(whereSql, orderBySql, params, limit, offset);
-    return { status: 200, body: { rows, rowCount: global.rowCount, totals: global.totals, summary: global.summary } };
   };
 
   const handleCommand = (body: unknown): HandlerResult => {

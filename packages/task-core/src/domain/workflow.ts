@@ -74,7 +74,7 @@ export function evaluateConditionAst(
     case 'ne':
       return raw !== expected;
     case 'contains':
-      return raw !== undefined && raw !== null && String(raw).includes(String(expected ?? ''));
+      return expected !== undefined && expected !== null && expected !== '' && raw !== undefined && raw !== null && String(raw).includes(String(expected));
     case 'gt':
       return !isEmptyValue(raw) && comparePrimitive(raw, expected) > 0;
     case 'gte':

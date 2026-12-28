@@ -206,4 +206,47 @@ describe('任务查询/命令 Handler 与前端适配器闭环', () => {
     expect(json.rowCount).toBeGreaterThan(0);
     delete process.env.TASK_DB_PATH;
   });
+
+  it('畸形标量值与畸形 AST 在 handler 层返回 400 invalid_query，而非 500 或 403', () => {
+    const { db, handlers } = setup();
+    const badFilters: unknown[] = [
+      { kind: 'cond', fieldId: 'title', op: 'eq', value: {} },
+      { kind: 'cond', fieldId: 'priority', op: 'in', value: ['high', {}] },
+      { kind: 'cond', fieldId: 'dueDate', op: 'between', value: [{}, '2026-11-12'] },
+      { kind: 'cond', fieldId: 'estimate', op: 'eq', value: Number.NaN },
+      { kind: 'group', op: 'and', children: [null] },
+      { kind: 'group', op: 'xor', children: [] },
+      null,
+    ];
+    for (const filter of badFilters) {
+      const res = handlers.handleQuery({ filter });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: 'invalid_query' });
+    }
+    expect(handlers.handleQuery({ filter: { kind: 'group', op: 'and', children: [] } }).status).toBe(200);
+    expect(handlers.handleQuery({}).status).toBe(200);
+    db.close();
+  });
+
+  it('POST /api/tasks/query 对 JSON 非对象标量、group children:[null] 与非法 op 返回 400 invalid_query', async () => {
+    process.env.TASK_DB_PATH = ':memory:';
+    const { POST } = await import('../src/app/api/tasks/query/route');
+    const bodies = [
+      { filter: { kind: 'cond', fieldId: 'title', op: 'eq', value: {} } },
+      { filter: { kind: 'cond', fieldId: 'priority', op: 'in', value: ['a', {}] } },
+      { filter: { kind: 'cond', fieldId: 'dueDate', op: 'between', value: [{}, 1] } },
+      { filter: { kind: 'group', op: 'and', children: [null] } },
+      { filter: { kind: 'group', op: 'xor', children: [] } },
+    ];
+    for (const body of bodies) {
+      const res = await POST(new Request('http://localhost/api/tasks/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_query' });
+    }
+    delete process.env.TASK_DB_PATH;
+  });
 });

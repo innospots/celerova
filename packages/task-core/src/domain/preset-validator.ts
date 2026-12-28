@@ -1,4 +1,4 @@
-import type { StatusSchemeDefinition } from './workflow';
+import type { SchemeStatusDefinition, SchemeTransitionDefinition, StatusSchemeDefinition } from './workflow';
 
 export const ALLOWED_TASK_CATEGORIES = [
   'todo', 'active', 'waiting', 'review', 'blocked', 'done', 'canceled',
@@ -9,7 +9,7 @@ export const REQUIRED_PRESET_TYPE_IDS = [
 ] as const;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null;
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 export function validatePresetBundle(input: unknown): { valid: boolean; errors: string[] } {
@@ -18,8 +18,8 @@ export function validatePresetBundle(input: unknown): { valid: boolean; errors: 
     return { valid: false, errors: ['bundle-shape-invalid'] };
   }
   const schemes = input.schemes as StatusSchemeDefinition[];
-  const types = input.types as Array<{ id?: string; schemeId?: string }>;
-  const schemeIds = new Set(schemes.map((s) => s?.id));
+  const types = input.types as Array<{ id?: string; schemeId?: string } | null>;
+  const schemeIds = new Set(schemes.map((s) => (isRecord(s) ? s.id : undefined)));
   const typeIds = new Set(types.map((t) => t?.id));
 
   for (const required of REQUIRED_PRESET_TYPE_IDS) {
@@ -30,32 +30,55 @@ export function validatePresetBundle(input: unknown): { valid: boolean; errors: 
   }
 
   const allowedCats = new Set<string>(ALLOWED_TASK_CATEGORIES);
-  for (const scheme of schemes) {
-    const sid = scheme?.id ?? '?';
-    if (!Array.isArray(scheme?.statuses) || scheme.statuses.length === 0) {
+  for (const rawScheme of schemes) {
+    if (!isRecord(rawScheme)) {
+      errors.push('invalid-scheme');
+      continue;
+    }
+    const scheme = rawScheme as unknown as StatusSchemeDefinition;
+    const sid = typeof scheme.id === 'string' ? scheme.id : '?';
+    if (!Array.isArray(scheme.statuses) || scheme.statuses.length === 0) {
       errors.push(`empty-statuses:${sid}`);
       continue;
     }
+    const validStatuses: SchemeStatusDefinition[] = [];
     const statusIds = new Set<string>();
     for (const st of scheme.statuses) {
-      if (statusIds.has(st.id)) errors.push(`duplicate-status:${sid}:${st.id}`);
-      statusIds.add(st.id);
-      if (!allowedCats.has(st.category ?? '')) errors.push(`invalid-category:${sid}:${st.id}`);
+      if (!isRecord(st) || typeof st.id !== 'string') {
+        errors.push(`invalid-status:${sid}`);
+        continue;
+      }
+      const stDef = st as unknown as SchemeStatusDefinition;
+      validStatuses.push(stDef);
+      if (statusIds.has(stDef.id)) errors.push(`duplicate-status:${sid}:${stDef.id}`);
+      statusIds.add(stDef.id);
+      if (!allowedCats.has(stDef.category ?? '')) errors.push(`invalid-category:${sid}:${stDef.id}`);
     }
-    if (!scheme.defaultStatus || !scheme.statuses.some((s) => s.id === scheme.defaultStatus && s.enabled !== false)) {
+    if (typeof scheme.defaultStatus !== 'string' || !validStatuses.some((s) => s.id === scheme.defaultStatus && s.enabled !== false)) {
       errors.push(`invalid-default-status:${sid}`);
       continue;
     }
-    const enabled = scheme.statuses.filter((s) => s.enabled !== false);
+    const defaultStatus = scheme.defaultStatus;
+    const enabled = validStatuses.filter((s) => s.enabled !== false);
     const enabledIds = new Set(enabled.map((s) => s.id));
-    const transitions = scheme.transitions ?? [];
-    for (const tr of transitions) {
-      if (!statusIds.has(tr.from) || !statusIds.has(tr.to)) errors.push(`unknown-transition-endpoint:${sid}:${tr.from}->${tr.to}`);
+    if (scheme.transitions !== undefined && !Array.isArray(scheme.transitions)) {
+      errors.push(`invalid-transitions:${sid}`);
+      continue;
+    }
+    const transitions: SchemeTransitionDefinition[] = [];
+    for (const tr of scheme.transitions ?? []) {
+      if (!isRecord(tr) || typeof tr.from !== 'string' || typeof tr.to !== 'string') {
+        errors.push(`invalid-transition:${sid}`);
+        continue;
+      }
+      const trDef = tr as unknown as SchemeTransitionDefinition;
+      transitions.push(trDef);
+      if (!statusIds.has(trDef.from) || !statusIds.has(trDef.to)) errors.push(`unknown-transition-endpoint:${sid}:${trDef.from}->${trDef.to}`);
     }
     const enabledEdges = transitions.filter((tr) => tr.enabled !== false && enabledIds.has(tr.from) && enabledIds.has(tr.to));
 
-    const reached = new Set<string>([scheme.defaultStatus]);
-    const queue = [scheme.defaultStatus];
+    const reached = new Set<string>([defaultStatus]);
+    const queue = [defaultStatus];
     while (queue.length > 0) {
       const cur = queue.shift()!;
       for (const e of enabledEdges) {

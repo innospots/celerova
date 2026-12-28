@@ -93,4 +93,21 @@ describe('6 套预设种子 JSON 校验', () => {
     expect(r.valid).toBe(false);
     expect(r.errors.length).toBeGreaterThan(0);
   });
+
+  it('statuses/transitions 含 null、非对象元素或非数组 transitions 时返回结构化错误而不抛异常', () => {
+    const mutations: Array<(b: { schemes: unknown[]; types: unknown[] }) => void> = [
+      (b) => { (b.schemes[0] as Record<string, unknown>).statuses = [null]; },
+      (b) => { (b.schemes[0] as Record<string, unknown>).transitions = [null]; },
+      (b) => { (b.schemes[0] as Record<string, unknown>).transitions = {}; },
+      (b) => { (b.schemes[0] as Record<string, unknown>).statuses = [null, { id: 'ok', category: 'todo' }]; (b.schemes[0] as Record<string, unknown>).transitions = [{ from: 1, to: 'ok' }, null]; },
+    ];
+    for (const mutate of mutations) {
+      const bundle = structuredClone({ schemes: schemesJson.schemes, types: typesJson.types }) as { schemes: unknown[]; types: unknown[] };
+      mutate(bundle);
+      const res = validatePresetBundle(bundle);
+      expect(res.valid).toBe(false);
+      expect(Array.isArray(res.errors)).toBe(true);
+      expect(res.errors.length).toBeGreaterThan(0);
+    }
+  });
 });

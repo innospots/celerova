@@ -55,6 +55,17 @@ describe('状态迁移守卫', () => {
     expect(evaluateConditionAst(undefined, { currentUser: 'u9', values: {} })).toBe(true);
   });
 
+  it('evaluateConditionAst contains 在期望值为 undefined/null/空串时返回 false，非空期望值正常匹配', () => {
+    const ctx = { currentUser: 'u1', values: { title: 'abc', emptyText: '' } };
+    expect(evaluateConditionAst({ kind: 'cond', fieldId: 'title', op: 'contains' }, ctx)).toBe(false);
+    expect(evaluateConditionAst({ kind: 'cond', fieldId: 'title', op: 'contains', value: undefined }, ctx)).toBe(false);
+    expect(evaluateConditionAst({ kind: 'cond', fieldId: 'title', op: 'contains', value: null }, ctx)).toBe(false);
+    expect(evaluateConditionAst({ kind: 'cond', fieldId: 'title', op: 'contains', value: '' }, ctx)).toBe(false);
+    expect(evaluateConditionAst({ kind: 'cond', fieldId: 'emptyText', op: 'contains', value: '' }, ctx)).toBe(false);
+    expect(evaluateConditionAst({ kind: 'cond', fieldId: 'title', op: 'contains', value: 'ab' }, ctx)).toBe(true);
+    expect(evaluateConditionAst({ kind: 'cond', fieldId: 'title', op: 'contains', value: 'z' }, ctx)).toBe(false);
+  });
+
   it('按迁移矩阵、目标启用、必填字段与 AST 条件依次判定', () => {
     expect(canTransition({ scheme, currentStatusId: 'open', toStatusId: 'doing', context: { currentUser: 'u1', values: { ownerId: 'u1', budgetOk: true } } }).allowed).toBe(true);
     expect(canTransition({ scheme, currentStatusId: 'open', toStatusId: 'closed', context: { currentUser: 'u1', values: {} } }).reason).toBe('transition-not-allowed');

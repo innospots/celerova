@@ -244,4 +244,37 @@ describe('安全边界与日期/搜索补充边界', () => {
     expect(compileQuerySpec({ limit: 500 }, FIELDS, ACTOR, { maxLimit: 25.9 }).limit).toBe(25);
     expect(compileQuerySpec({ limit: 500 }, FIELDS, ACTOR, { maxLimit: -5 }).limit).toBe(1);
   });
+
+  it('非可绑定标量查询值（对象/数组/Date/函数/NaN/Infinity）抛 TypeError 而非 QueryPolicyError', () => {
+    const badConds = [
+      { kind: 'cond', fieldId: 'title', op: 'eq', value: {} },
+      { kind: 'cond', fieldId: 'priority', op: 'in', value: ['high', {}] },
+      { kind: 'cond', fieldId: 'priority', op: 'notIn', value: [{}] },
+      { kind: 'cond', fieldId: 'dueDate', op: 'between', value: [{}, '2026-01-01'] },
+      { kind: 'cond', fieldId: 'dueDate', op: 'between', value: ['2026-01-01', {}] },
+      { kind: 'cond', fieldId: 'budget', op: 'eq', value: Number.NaN },
+      { kind: 'cond', fieldId: 'budget', op: 'gt', value: Infinity },
+      { kind: 'cond', fieldId: 'title', op: 'eq', value: new Date('2026-01-01') },
+      { kind: 'cond', fieldId: 'title', op: 'eq', value: () => 'x' },
+      { kind: 'cond', fieldId: 'title', op: 'contains', value: {} },
+    ];
+    for (const cond of badConds) {
+      const run = () => compileFilterAst(cond as never, FIELDS, ACTOR);
+      expect(run).toThrow(TypeError);
+      try {
+        run();
+        expect.unreachable('should have thrown');
+      } catch (err) {
+        expect(err).not.toBeInstanceOf(QueryPolicyError);
+      }
+    }
+  });
+
+  it('compileFilterAst 拒绝 null/原始值/数组节点、非数组合法 children 与非法 group.op，但保留 undefined 与空 children 为 1=1', () => {
+    for (const badAst of [null, 42, 'x', true, ['and'], { kind: 'group', op: 'xor', children: [] }, { kind: 'group', op: 'and', children: [null] }, { kind: 'group', op: 'or', children: 'x' }]) {
+      expect(() => compileFilterAst(badAst as never, FIELDS, ACTOR)).toThrow(TypeError);
+    }
+    expect(compileFilterAst(undefined, FIELDS, ACTOR)).toEqual({ sql: '1=1', params: [] });
+    expect(compileFilterAst({ kind: 'group', op: 'and', children: [] }, FIELDS, ACTOR)).toEqual({ sql: '1=1', params: [] });
+  });
 });
