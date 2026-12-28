@@ -3237,7 +3237,6 @@ export function TaskPocClient(props: { licenseKey?: string }) {
               cards={tasks}
               onItemChange={onKanbanItemChange}
               editorMode="external"
-              locale="zh-CN"
             />
           </section>
         </div>
@@ -3264,7 +3263,7 @@ export function TaskPocClient(props: { licenseKey?: string }) {
 import { TaskPocClient } from '@/components/task-views/TaskPocClient';
 
 export default function PocPage() {
-  return <TaskPocClient licenseKey={process.env.PACTOR_PRO_KEY} />;
+  return <TaskPocClient />;
 }
 ```
 
