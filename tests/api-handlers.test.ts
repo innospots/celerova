@@ -1,9 +1,10 @@
 import { createRequire } from 'node:module';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { DataGridRowsRequest } from '@pactor-pro/components';
 
 const nodeRequire = createRequire(import.meta.url);
 const markdownPath = createRequire(nodeRequire.resolve('@pactor-app/ui')).resolve('@pactor-app/markdown');
+const prevMarkdownCacheEntry = nodeRequire.cache[markdownPath];
 nodeRequire.cache[markdownPath] = {
   id: markdownPath,
   filename: markdownPath,
@@ -64,6 +65,21 @@ afterEach(() => {
   delete process.env.TASK_DB_PATH;
 });
 
+afterAll(() => {
+  if (prevMarkdownCacheEntry) {
+    nodeRequire.cache[markdownPath] = prevMarkdownCacheEntry;
+  } else {
+    delete nodeRequire.cache[markdownPath];
+  }
+  const globalStore = globalThis as unknown as {
+    __celerovaTaskDb?: { close(): void };
+    __celerovaTaskHandlers?: unknown;
+  };
+  globalStore.__celerovaTaskDb?.close();
+  delete globalStore.__celerovaTaskDb;
+  delete globalStore.__celerovaTaskHandlers;
+});
+
 describe('任务查询/命令 Handler 与前端适配器闭环', () => {
   it('QuerySpec 经 SQL 执行返回全局 totals 与取消豁免口径 summary；currentUser 服务端解析且 SavedQuery 结果正确', async () => {
     const { db, handlers } = setup();
@@ -89,6 +105,7 @@ describe('任务查询/命令 Handler 与前端适配器闭环', () => {
     const mine = qb(mineRes);
     expect(mineRes.status).toBe(200);
     expect(mine.rowCount).toBe(3);
+    expect(mine.rows).toHaveLength(3);
     expect(mine.rows.every((r) => r.assigneeId === 'u-demo-1')).toBe(true);
     db.close();
   });
@@ -118,6 +135,8 @@ describe('任务查询/命令 Handler 与前端适配器闭环', () => {
 
     const childRes = await ds.getRows({ ...rootReq, groupKey: 'todo' });
     expect(childRes.groups).toBeUndefined();
+    expect(childRes.rows).toHaveLength(todoGroup.count);
+    expect(childRes.rowCount).toBe(todoGroup.count);
     expect(childRes.rows.every((r) => r.statusCategory === 'todo')).toBe(true);
 
     const display = buildServerGroupedDisplay({
@@ -127,7 +146,10 @@ describe('任务查询/命令 Handler 与前端适配器闭环', () => {
       groupBy: ['statusCategory'],
       collapsed: new Set(),
     });
-    expect(display.some((d) => d.kind === 'data')).toBe(true);
+    const todoIdx = display.findIndex((d) => d.kind === 'group' && d.groupKey === 'todo');
+    expect(todoIdx).toBeGreaterThanOrEqual(0);
+    expect(display[todoIdx]).toEqual(expect.objectContaining({ kind: 'group', groupKey: 'todo', serverCount: todoGroup.count }));
+    expect(display[todoIdx + 1]).toEqual(expect.objectContaining({ kind: 'data', row: expect.objectContaining({ id: 't1' }) }));
     db.close();
   });
 
@@ -150,6 +172,24 @@ describe('任务查询/命令 Handler 与前端适配器闭环', () => {
     expect(illegal.status).toBe(422);
     expect(illegal.body).toEqual(expect.objectContaining({ error: 'guard_rejected' }));
     db.close();
+  });
+
+  it('非字符串 groupKey / 非数组 groupBy 在 handler 与 route POST 层返回 400 而非 500', async () => {
+    const { db, handlers } = setup();
+    expect(handlers.handleQuery({ groupBy: ['statusCategory'], groupKey: 123 }).status).toBe(400);
+    expect(handlers.handleQuery({ groupBy: ['statusCategory'], groupKey: null }).status).toBe(400);
+    expect(handlers.handleQuery({ groupBy: 'statusCategory' }).status).toBe(400);
+    db.close();
+
+    process.env.TASK_DB_PATH = ':memory:';
+    const { POST } = await import('../src/app/api/tasks/query/route');
+    const res = await POST(new Request('http://localhost/api/tasks/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ groupBy: ['statusCategory'], groupKey: 123 }),
+    }));
+    expect(res.status).toBe(400);
+    delete process.env.TASK_DB_PATH;
   });
 
   it('Next Route Handler 文件导出的 POST 可直接用 Web Request 调用（TASK_DB_PATH=:memory:）', async () => {

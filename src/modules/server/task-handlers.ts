@@ -77,6 +77,12 @@ export function createTaskHandlers(deps: {
   const handleQuery = (body: unknown): HandlerResult => {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return { status: 400, body: { error: 'invalid_body' } };
     const spec = body as QuerySpec;
+    if (spec.groupKey !== undefined && typeof spec.groupKey !== 'string') {
+      return { status: 400, body: { error: 'invalid_query' } };
+    }
+    if (spec.groupBy !== undefined && !Array.isArray(spec.groupBy)) {
+      return { status: 400, body: { error: 'invalid_query' } };
+    }
     let compiled;
     try {
       compiled = compileQuerySpec(spec, deps.fields, actor, {
