@@ -1,0 +1,10 @@
+{
+  "modules": [
+    {
+      "package": "task-app",
+      "enabled": true,
+      "menuMode": "hidden",
+      "access": "public"
+    }
+  ]
+}

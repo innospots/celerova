@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+dist
+*.log
+*.tsbuildinfo
+.env*.local
+.DS_Store
+.idea
+.generated
+public/modules/*
+!public/modules/.gitkeep
+next-env.d.ts
+
+# 运行时保存的外观设置（appearance API 写入）
+.data

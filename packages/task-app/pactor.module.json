@@ -1,0 +1,10 @@
+{
+  "id": "pactor-app-task-app",
+  "name": "task-app",
+  "basePath": "/tasks",
+  "yamlRoot": "src/backend/pages/yaml",
+  "clientEntry": "module/client.ts",
+  "actions": [],
+  "publicDir": "public",
+  "target": "innospots-web-shell@2"
+}

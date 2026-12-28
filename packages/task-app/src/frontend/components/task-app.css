@@ -1,0 +1,18 @@
+.task-app-detail {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.task-app-detail__status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.task-app-detail__actions,
+.task-app-detail__status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

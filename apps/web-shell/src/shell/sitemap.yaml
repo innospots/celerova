@@ -1,0 +1,10 @@
+id: shell
+resourceType: sitemap
+version: 2
+dslVersion: "1.0"
+app: { name: Celerova Tasks }
+
+menus:
+  - { id: task-board, type: page, pageId: "pactor-app-task-app:board", path: /tasks/board, title: 任务工作台, icon: chart, public: true }
+  - { id: task-settings, type: page, pageId: "pactor-app-task-app:settings", path: /tasks/settings, title: 配置中心, icon: settings, public: true }
+  - { id: themes, type: page, pageId: "shell:themes", path: /settings/themes, title: 主题设置, icon: palette }
