@@ -47,6 +47,31 @@ describe('ProOrFallbackView 开源回退边界', () => {
     expect(document.querySelector('table')).not.toBeNull();
   });
 
+  it('resetKey 变化时重置 ErrorBoundary 错误状态并恢复渲染正常子组件', () => {
+    function MaybeBroken({ broken }: { broken: boolean }) {
+      if (broken) {
+        throw new Error('simulated Pro render error');
+      }
+      return <div data-testid="pro-recovered">recovered pro view</div>;
+    }
+
+    const { container, rerender } = render(
+      <ProOrFallbackView resetKey="r1">
+        <MaybeBroken broken />
+      </ProOrFallbackView>,
+    );
+    expect(container.querySelector('[data-testid="pro-recovered"]')).toBeNull();
+    expect(container.querySelector('table')).not.toBeNull();
+
+    rerender(
+      <ProOrFallbackView resetKey="r2">
+        <MaybeBroken broken={false} />
+      </ProOrFallbackView>,
+    );
+    expect(container.querySelector('[data-testid="pro-recovered"]')).not.toBeNull();
+    expect(container.querySelector('table')).toBeNull();
+  });
+
   it('ProSummaryOrFallbackPanel 默认显示 Pro ProgressBreakdownCard，forceFallback 时显示开源 Table', () => {
     const { container, rerender } = render(<ProSummaryOrFallbackPanel completionRate={0.5} />);
     expect(container.querySelector('[data-progress-breakdown]')).not.toBeNull();

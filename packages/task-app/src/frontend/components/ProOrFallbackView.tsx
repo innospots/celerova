@@ -27,6 +27,7 @@ class ProErrorBoundary extends Component<
 export interface ProOrFallbackViewArgs {
   forceFallback?: boolean;
   fallbackRows?: Array<Record<string, unknown>>;
+  resetKey?: string | number;
   children?: ReactNode;
 }
 
@@ -34,5 +35,9 @@ export function ProOrFallbackView(props: ProOrFallbackViewArgs) {
   if (props.forceFallback) {
     return <OpenSourceTaskFallback rows={props.fallbackRows} />;
   }
-  return <ProErrorBoundary fallbackRows={props.fallbackRows}>{props.children}</ProErrorBoundary>;
+  return (
+    <ProErrorBoundary key={props.resetKey} fallbackRows={props.fallbackRows}>
+      {props.children}
+    </ProErrorBoundary>
+  );
 }

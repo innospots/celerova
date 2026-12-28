@@ -105,6 +105,9 @@ importers:
       jsdom:
         specifier: ^30.0.1
         version: 30.1.3
+      lucide-react:
+        specifier: ^1.34.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       tailwindcss:
         specifier: 4.3.3
         version: 4.3.3
@@ -3279,7 +3282,7 @@ packages:
     engines: {node: '>=6'}
 
   task-app@file:packages/task-app/task-app-0.1.0.tgz:
-    resolution: {integrity: sha512-3BopbY8bp30CmskzVGqxweGMWBBWyqwUv9G9zXLdlOGazjav24RctK1VFo0YIDkeoc8RqwFRrBpyRYDBJ2GGlQ==, tarball: file:packages/task-app/task-app-0.1.0.tgz}
+    resolution: {integrity: sha512-W2qEwCugV4w9AH9Qp7dPo44l6IoTJqAHS5j58xhv0v3Yu0KX9NPA8Jxvr2BxtSOZZt9E4AtWTU/FZLV2TDqQTQ==, tarball: file:packages/task-app/task-app-0.1.0.tgz}
     version: 0.1.0
     peerDependencies:
       '@pactor-app/blocks': '>=1.82.0'

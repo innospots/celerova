@@ -10,7 +10,7 @@
     "build": "npm run assemble:modules && npm run validate:modules && next build",
     "start": "next start -p 9020",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "pactor-shell assemble && next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@pactor-app/appearance": "link:../../../pactor/packages/appearance",
