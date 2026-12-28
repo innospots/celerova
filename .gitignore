@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+vendor-pro/
+packages/task-app/dist-module/
+packages/task-app/*.tgz
+apps/web-shell/.generated/
+apps/web-shell/public/modules/
+apps/web-shell/dist-module/
