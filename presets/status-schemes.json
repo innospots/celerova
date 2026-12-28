@@ -1,0 +1,114 @@
+{
+  "schemes": [
+    {
+      "id": "scheme-task",
+      "defaultStatus": "todo",
+      "statuses": [
+        { "id": "todo", "name": "Open", "category": "todo", "enabled": true },
+        { "id": "active", "name": "Active", "category": "active", "enabled": true },
+        { "id": "review", "name": "Review", "category": "review", "enabled": true },
+        { "id": "done", "name": "Done", "category": "done", "terminal": true, "enabled": true },
+        { "id": "canceled", "name": "Canceled", "category": "canceled", "terminal": true, "enabled": true }
+      ],
+      "transitions": [
+        { "from": "todo", "to": "active", "enabled": true },
+        { "from": "active", "to": "review", "enabled": true },
+        { "from": "review", "to": "active", "enabled": true },
+        { "from": "review", "to": "done", "enabled": true },
+        { "from": "todo", "to": "canceled", "enabled": true },
+        { "from": "active", "to": "canceled", "enabled": true }
+      ]
+    },
+    {
+      "id": "scheme-feature",
+      "defaultStatus": "todo",
+      "statuses": [
+        { "id": "todo", "name": "Open", "category": "todo", "enabled": true },
+        { "id": "active", "name": "Building", "category": "active", "enabled": true },
+        { "id": "waiting", "name": "Waiting", "category": "waiting", "enabled": true },
+        { "id": "review", "name": "Review", "category": "review", "enabled": true },
+        { "id": "done", "name": "Shipped", "category": "done", "terminal": true, "enabled": true },
+        { "id": "canceled", "name": "Canceled", "category": "canceled", "terminal": true, "enabled": true }
+      ],
+      "transitions": [
+        { "from": "todo", "to": "active", "enabled": true },
+        { "from": "active", "to": "waiting", "enabled": true },
+        { "from": "waiting", "to": "active", "enabled": true },
+        { "from": "active", "to": "review", "enabled": true },
+        { "from": "review", "to": "active", "enabled": true },
+        { "from": "review", "to": "done", "enabled": true },
+        { "from": "todo", "to": "canceled", "enabled": true }
+      ]
+    },
+    {
+      "id": "scheme-bug",
+      "defaultStatus": "todo",
+      "statuses": [
+        { "id": "todo", "name": "Open", "category": "todo", "enabled": true },
+        { "id": "active", "name": "Fixing", "category": "active", "enabled": true },
+        { "id": "blocked", "name": "Blocked", "category": "blocked", "enabled": true },
+        { "id": "done", "name": "Resolved", "category": "done", "terminal": true, "enabled": true },
+        { "id": "canceled", "name": "Rejected", "category": "canceled", "terminal": true, "enabled": true }
+      ],
+      "transitions": [
+        { "from": "todo", "to": "active", "enabled": true },
+        { "from": "active", "to": "blocked", "enabled": true },
+        { "from": "blocked", "to": "active", "enabled": true },
+        { "from": "active", "to": "done", "enabled": true },
+        { "from": "todo", "to": "canceled", "enabled": true }
+      ]
+    },
+    {
+      "id": "scheme-test",
+      "defaultStatus": "todo",
+      "statuses": [
+        { "id": "todo", "name": "Planned", "category": "todo", "enabled": true },
+        { "id": "active", "name": "Testing", "category": "active", "enabled": true },
+        { "id": "review", "name": "Verifying", "category": "review", "enabled": true },
+        { "id": "done", "name": "Passed", "category": "done", "terminal": true, "enabled": true },
+        { "id": "canceled", "name": "Skipped", "category": "canceled", "terminal": true, "enabled": true }
+      ],
+      "transitions": [
+        { "from": "todo", "to": "active", "enabled": true },
+        { "from": "active", "to": "review", "enabled": true },
+        { "from": "review", "to": "active", "enabled": true },
+        { "from": "review", "to": "done", "enabled": true },
+        { "from": "todo", "to": "canceled", "enabled": true }
+      ]
+    },
+    {
+      "id": "scheme-review",
+      "defaultStatus": "todo",
+      "statuses": [
+        { "id": "todo", "name": "Requested", "category": "todo", "enabled": true },
+        { "id": "review", "name": "In Review", "category": "review", "enabled": true },
+        { "id": "waiting", "name": "Changes Pending", "category": "waiting", "enabled": true },
+        { "id": "done", "name": "Approved", "category": "done", "terminal": true, "enabled": true },
+        { "id": "canceled", "name": "Withdrawn", "category": "canceled", "terminal": true, "enabled": true }
+      ],
+      "transitions": [
+        { "from": "todo", "to": "review", "enabled": true },
+        { "from": "review", "to": "waiting", "enabled": true },
+        { "from": "waiting", "to": "review", "enabled": true },
+        { "from": "review", "to": "done", "enabled": true },
+        { "from": "todo", "to": "canceled", "enabled": true }
+      ]
+    },
+    {
+      "id": "scheme-request",
+      "defaultStatus": "todo",
+      "statuses": [
+        { "id": "todo", "name": "Submitted", "category": "todo", "enabled": true },
+        { "id": "active", "name": "Processing", "category": "active", "enabled": true },
+        { "id": "done", "name": "Fulfilled", "category": "done", "terminal": true, "enabled": true },
+        { "id": "canceled", "name": "Declined", "category": "canceled", "terminal": true, "enabled": true }
+      ],
+      "transitions": [
+        { "from": "todo", "to": "active", "enabled": true },
+        { "from": "active", "to": "todo", "enabled": true },
+        { "from": "active", "to": "done", "enabled": true },
+        { "from": "todo", "to": "canceled", "enabled": true }
+      ]
+    }
+  ]
+}

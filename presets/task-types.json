@@ -1,0 +1,10 @@
+{
+  "types": [
+    { "id": "Task", "name": "Task", "schemeId": "scheme-task" },
+    { "id": "Feature", "name": "Feature", "schemeId": "scheme-feature" },
+    { "id": "Bug", "name": "Bug", "schemeId": "scheme-bug" },
+    { "id": "Test", "name": "Test", "schemeId": "scheme-test" },
+    { "id": "Review", "name": "Review", "schemeId": "scheme-review" },
+    { "id": "Request", "name": "Request", "schemeId": "scheme-request" }
+  ]
+}

@@ -55,3 +55,24 @@ export {
 } from './adapters/kanban-adapter.js';
 export type { TaskMoveCommand } from './adapters/kanban-adapter.js';
 export { ganttChangeToCommand, milestoneToMarker, taskToGanttTask } from './adapters/gantt-adapter.js';
+export {
+  coerceFieldValue,
+  fieldDefinitionToMetaInputProps,
+  filterVisibleFields,
+} from './adapters/field-adapter.js';
+export type {
+  FieldDefOption,
+  FieldDefValueType,
+  FieldDefinitionView,
+  MetaFieldValueShape,
+} from './adapters/field-adapter.js';
+export {
+  TASK_DETAIL_SLOTS,
+  contributionsForSlot,
+} from './adapters/slot-adapter.js';
+export type { SlotContributionInput, TaskDetailSlot } from './adapters/slot-adapter.js';
+export {
+  ALLOWED_TASK_CATEGORIES,
+  REQUIRED_PRESET_TYPE_IDS,
+  validatePresetBundle,
+} from './domain/preset-validator.js';
