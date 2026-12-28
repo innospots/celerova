@@ -12,6 +12,7 @@
     "sync:pro-tgz": "node scripts/sync-pro-tgz.mjs"
   },
   "dependencies": {
+    "@celerova/task-core": "workspace:*",
     "@pactor-app/blocks": "link:../pactor/packages/blocks",
     "@pactor-app/core": "link:../pactor/packages/core",
     "@pactor-app/expression": "link:../pactor/packages/expression",

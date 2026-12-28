@@ -46,3 +46,4 @@ packages/task-app/*.tgz
 apps/web-shell/.generated/
 apps/web-shell/public/modules/
 apps/web-shell/dist-module/
+.superpowers/
