@@ -5,11 +5,15 @@
   "type": "module",
   "exports": {
     "./manifest": "./dist-module/manifest.json",
-    "./client": "./dist-module/client/index.js",
+    "./client": {
+      "types": "./module/client.d.ts",
+      "default": "./dist-module/client/index.js"
+    },
     "./styles.css": "./dist-module/client/index.css"
   },
   "files": [
-    "dist-module"
+    "dist-module",
+    "module/client.d.ts"
   ],
   "scripts": {
     "build:module": "pactor module build",
@@ -34,10 +38,10 @@
     "@pactor-app/shell": "link:../../../pactor/packages/shell",
     "@pactor-app/ui": "link:../../../pactor/packages/ui",
     "@pactor-app/cli": "link:../../../pactor/packages/cli",
-    "@pactor-pro/blocks": "file:../../vendor-pro/pactor-pro-blocks-0.3.0.tgz",
-    "@pactor-pro/components": "file:../../vendor-pro/pactor-pro-components-0.3.0.tgz",
-    "@pactor-pro/i18n": "file:../../vendor-pro/pactor-pro-i18n-0.3.0.tgz",
-    "@pactor-pro/license": "file:../../vendor-pro/pactor-pro-license-0.3.0.tgz",
+    "@pactor-pro/blocks": "link:../../../pactor-pro/packages/blocks",
+    "@pactor-pro/components": "link:../../../pactor-pro/packages/components",
+    "@pactor-pro/i18n": "link:../../../pactor-pro/packages/i18n",
+    "@pactor-pro/license": "link:../../../pactor-pro/packages/license",
     "pactor-app": "link:../../../pactor/packages/pactor",
     "react": "19.3.1",
     "react-dom": "19.3.1",

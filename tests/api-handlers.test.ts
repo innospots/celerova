@@ -1,21 +1,5 @@
-import { createRequire } from 'node:module';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { DataGridRowsRequest } from '@pactor-pro/components';
-
-const nodeRequire = createRequire(import.meta.url);
-const markdownPath = createRequire(nodeRequire.resolve('@pactor-app/ui')).resolve('@pactor-app/markdown');
-const prevMarkdownCacheEntry = nodeRequire.cache[markdownPath];
-nodeRequire.cache[markdownPath] = {
-  id: markdownPath,
-  filename: markdownPath,
-  loaded: true,
-  exports: {
-    CodeBlock: () => null,
-    MarkdownDslComponent: () => null,
-    registerCodeLanguages: () => {},
-  },
-} as unknown as NodeModule;
-const { buildServerGroupedDisplay } = nodeRequire('@pactor-pro/components') as typeof import('@pactor-pro/components');
+import { buildServerGroupedDisplay, type DataGridRowsRequest } from '@pactor-pro/components';
 
 import { createTaskDataSource, dataGridRequestToQuerySpec } from '../packages/task-core/src/adapters/data-grid-adapter.js';
 import { createKanbanOnItemChange } from '../packages/task-core/src/adapters/kanban-adapter.js';
@@ -66,11 +50,6 @@ afterEach(() => {
 });
 
 afterAll(() => {
-  if (prevMarkdownCacheEntry) {
-    nodeRequire.cache[markdownPath] = prevMarkdownCacheEntry;
-  } else {
-    delete nodeRequire.cache[markdownPath];
-  }
   const globalStore = globalThis as unknown as {
     __celerovaTaskDb?: { close(): void };
     __celerovaTaskHandlers?: unknown;

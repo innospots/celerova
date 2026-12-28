@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 
 import { withShell } from "@pactor-app/shell/next";
 
+
 const nextConfig: NextConfig = withShell({
   turbopack: {
     root: path.resolve(import.meta.dirname, "../../.."),

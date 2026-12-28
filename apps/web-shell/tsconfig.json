@@ -34,6 +34,534 @@
       ],
       "next/*": [
         "./node_modules/next/*"
+      ],
+      "@pactor-app/app": [
+        "../../../pactor/packages/app/dist/index"
+      ],
+      "@pactor-app/appearance": [
+        "../../../pactor/packages/appearance/dist/index"
+      ],
+      "@pactor-app/appearance/react": [
+        "../../../pactor/packages/appearance/dist/react/index"
+      ],
+      "@pactor-app/appearance/server": [
+        "../../../pactor/packages/appearance/dist/server/index"
+      ],
+      "@pactor-app/appearance/styles.css": [
+        "../../../pactor/packages/appearance/src/styles.css"
+      ],
+      "@pactor-app/blocks": [
+        "../../../pactor/packages/blocks/dist/index"
+      ],
+      "@pactor-app/blocks/styles.css": [
+        "../../../pactor/packages/blocks/styles.css"
+      ],
+      "@pactor-app/chart": [
+        "../../../pactor/packages/chart/dist/index"
+      ],
+      "@pactor-app/chart/styles.css": [
+        "../../../pactor/packages/chart/styles.css"
+      ],
+      "@pactor-app/chat": [
+        "../../../pactor/packages/chat/dist/index"
+      ],
+      "@pactor-app/chat/components": [
+        "../../../pactor/packages/chat/dist/components/index"
+      ],
+      "@pactor-app/chat/styles.css": [
+        "../../../pactor/packages/chat/styles.css"
+      ],
+      "@pactor-app/cli": [
+        "../../../pactor/packages/cli/dist/cli.js"
+      ],
+      "@pactor-app/core": [
+        "../../../pactor/packages/core/dist/index"
+      ],
+      "create-pactor-app": [
+        "../../../pactor/packages/create-app/dist/cli.js"
+      ],
+      "@pactor-app/expression": [
+        "../../../pactor/packages/expression/dist/index"
+      ],
+      "@pactor-app/file-viewer": [
+        "../../../pactor/packages/file-viewer/dist/index"
+      ],
+      "@pactor-app/graph": [
+        "../../../pactor/packages/graph/dist/index"
+      ],
+      "@pactor-app/grid-layout": [
+        "../../../pactor/packages/grid-layout/dist/index"
+      ],
+      "@pactor-app/grid-layout/styles.css": [
+        "../../../pactor/packages/grid-layout/styles.css"
+      ],
+      "@pactor-app/i18n": [
+        "../../../pactor/packages/i18n/dist/index"
+      ],
+      "@pactor-app/i18n/node": [
+        "../../../pactor/packages/i18n/dist/node"
+      ],
+      "@pactor-app/markdown": [
+        "../../../pactor/packages/markdown/dist/index"
+      ],
+      "@pactor-app/markdown/styles.css": [
+        "../../../pactor/packages/markdown/styles.css"
+      ],
+      "@pactor-app/mcp": [
+        "../../../pactor/packages/mcp/dist/index"
+      ],
+      "@pactor-app/module-pack": [
+        "../../../pactor/packages/module-pack/dist/index"
+      ],
+      "pactor-app": [
+        "../../../pactor/packages/pactor/dist/index"
+      ],
+      "pactor-app/styles.css": [
+        "../../../pactor/packages/pactor/styles.css"
+      ],
+      "@pactor-app/permission": [
+        "../../../pactor/packages/permission/dist/index"
+      ],
+      "@pactor-app/resource": [
+        "../../../pactor/packages/resource/dist/index"
+      ],
+      "@pactor-app/router": [
+        "../../../pactor/packages/router/dist/index"
+      ],
+      "@pactor-app/router/react": [
+        "../../../pactor/packages/router/dist/react"
+      ],
+      "@pactor-app/runtime": [
+        "../../../pactor/packages/runtime/dist/index"
+      ],
+      "@pactor-app/schema": [
+        "../../../pactor/packages/schema/dist/index"
+      ],
+      "@pactor-app/schema/standalone": [
+        "../../../pactor/packages/schema/dist/standalone"
+      ],
+      "@pactor-app/shell": [
+        "../../../pactor/packages/shell/dist/client/index"
+      ],
+      "@pactor-app/shell/client": [
+        "../../../pactor/packages/shell/dist/client/index"
+      ],
+      "@pactor-app/shell/server": [
+        "../../../pactor/packages/shell/dist/server/index"
+      ],
+      "@pactor-app/shell/server/routes": [
+        "../../../pactor/packages/shell/dist/server/routes"
+      ],
+      "@pactor-app/shell/next": [
+        "../../../pactor/packages/shell/dist/next"
+      ],
+      "@pactor-app/shell/styles.css": [
+        "../../../pactor/packages/shell/styles.css"
+      ],
+      "@pactor-app/theme": [
+        "../../../pactor/packages/theme/dist/index"
+      ],
+      "@pactor-app/theme/themes.json": [
+        "../../../pactor/packages/theme/themes.json"
+      ],
+      "@pactor-app/ui": [
+        "../../../pactor/packages/ui/dist/index"
+      ],
+      "@pactor-app/ui/components": [
+        "../../../pactor/packages/ui/dist/components/index"
+      ],
+      "@pactor-app/ui/interaction": [
+        "../../../pactor/packages/ui/dist/interaction/index"
+      ],
+      "@pactor-app/ui/layout": [
+        "../../../pactor/packages/ui/dist/layout/index"
+      ],
+      "@pactor-app/ui/ui": [
+        "../../../pactor/packages/ui/dist/ui/index"
+      ],
+      "@pactor-app/ui/styles.css": [
+        "../../../pactor/packages/ui/styles.css"
+      ],
+      "@pactor-app/ui/theme-bridge.css": [
+        "../../../pactor/packages/ui/src/theme-bridge.css"
+      ],
+      "@pactor-app/vite-plugin": [
+        "../../../pactor/packages/vite-plugin/dist/index"
+      ],
+      "@pactor-pro/components": [
+        "../../../pactor-pro/packages/components/dist/index"
+      ],
+      "@pactor-pro/components/gantt": [
+        "../../../pactor-pro/packages/components/dist/gantt"
+      ],
+      "@pactor-pro/components/kanban": [
+        "../../../pactor-pro/packages/components/dist/kanban"
+      ],
+      "@pactor-pro/components/calendar": [
+        "../../../pactor-pro/packages/components/dist/calendar"
+      ],
+      "@pactor-pro/components/timeline": [
+        "../../../pactor-pro/packages/components/dist/timeline"
+      ],
+      "@pactor-pro/components/styles.css": [
+        "../../../pactor-pro/packages/components/styles.css"
+      ],
+      "@pactor-pro/components/tokens.css": [
+        "../../../pactor-pro/packages/components/tokens.css"
+      ],
+      "@pactor-pro/blocks": [
+        "../../../pactor-pro/packages/blocks/dist/index"
+      ],
+      "@pactor-pro/blocks/styles.css": [
+        "../../../pactor-pro/packages/blocks/styles.css"
+      ],
+      "@pactor-pro/blocks/tokens.css": [
+        "../../../pactor-pro/packages/blocks/tokens.css"
+      ],
+      "@pactor-pro/i18n": [
+        "../../../pactor-pro/packages/i18n/dist/index"
+      ],
+      "@pactor-pro/license": [
+        "../../../pactor-pro/packages/license/dist/index"
+      ],
+      "lucide-react": [
+        "../../node_modules/.pnpm/lucide-react@1.96.0_@types+react@19.3.4_react@19.3.1/node_modules/lucide-react/dist/esm/lucide-react.mjs"
+      ],
+      "lucide-react/icons": [
+        "../../node_modules/.pnpm/lucide-react@1.96.0_@types+react@19.3.4_react@19.3.1/node_modules/lucide-react/dist/esm/lucide-react.mjs"
+      ],
+      "lucide-react/dynamic": [
+        "../../node_modules/.pnpm/lucide-react@1.96.0_@types+react@19.3.4_react@19.3.1/node_modules/lucide-react/dynamic.mjs"
+      ],
+      "lucide-react/dynamic.mjs": [
+        "../../node_modules/.pnpm/lucide-react@1.96.0_@types+react@19.3.4_react@19.3.1/node_modules/lucide-react/dynamic.mjs"
+      ],
+      "lucide-react/dynamic.js": [
+        "../../node_modules/.pnpm/lucide-react@1.96.0_@types+react@19.3.4_react@19.3.1/node_modules/lucide-react/dynamic"
+      ],
+      "lucide-react/dynamicIconImports": [
+        "../../node_modules/.pnpm/lucide-react@1.96.0_@types+react@19.3.4_react@19.3.1/node_modules/lucide-react/dynamicIconImports.mjs"
+      ],
+      "lucide-react/dynamicIconImports.mjs": [
+        "../../node_modules/.pnpm/lucide-react@1.96.0_@types+react@19.3.4_react@19.3.1/node_modules/lucide-react/dynamicIconImports.mjs"
+      ],
+      "lucide-react/package.json": [
+        "../../node_modules/.pnpm/lucide-react@1.96.0_@types+react@19.3.4_react@19.3.1/node_modules/lucide-react/package.json"
+      ],
+      "@base-ui/react/package.json": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/package.json"
+      ],
+      "@base-ui/react": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/index.mjs"
+      ],
+      "@base-ui/react/accordion": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/accordion/index.mjs"
+      ],
+      "@base-ui/react/alert-dialog": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/alert-dialog/index.mjs"
+      ],
+      "@base-ui/react/autocomplete": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/autocomplete/index.mjs"
+      ],
+      "@base-ui/react/avatar": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/avatar/index.mjs"
+      ],
+      "@base-ui/react/button": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/button/index.mjs"
+      ],
+      "@base-ui/react/checkbox": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/checkbox/index.mjs"
+      ],
+      "@base-ui/react/checkbox-group": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/checkbox-group/index.mjs"
+      ],
+      "@base-ui/react/collapsible": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/collapsible/index.mjs"
+      ],
+      "@base-ui/react/combobox": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/combobox/index.mjs"
+      ],
+      "@base-ui/react/csp-provider": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/csp-provider/index.mjs"
+      ],
+      "@base-ui/react/context-menu": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/context-menu/index.mjs"
+      ],
+      "@base-ui/react/dialog": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/dialog/index.mjs"
+      ],
+      "@base-ui/react/direction-provider": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/direction-provider/index.mjs"
+      ],
+      "@base-ui/react/drawer": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/drawer/index.mjs"
+      ],
+      "@base-ui/react/field": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/field/index.mjs"
+      ],
+      "@base-ui/react/fieldset": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/fieldset/index.mjs"
+      ],
+      "@base-ui/react/form": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/form/index.mjs"
+      ],
+      "@base-ui/react/input": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/input/index.mjs"
+      ],
+      "@base-ui/react/menu": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/menu/index.mjs"
+      ],
+      "@base-ui/react/menubar": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/menubar/index.mjs"
+      ],
+      "@base-ui/react/merge-props": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/merge-props/index.mjs"
+      ],
+      "@base-ui/react/meter": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/meter/index.mjs"
+      ],
+      "@base-ui/react/navigation-menu": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/navigation-menu/index.mjs"
+      ],
+      "@base-ui/react/number-field": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/number-field/index.mjs"
+      ],
+      "@base-ui/react/otp-field": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/otp-field/index.mjs"
+      ],
+      "@base-ui/react/popover": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/popover/index.mjs"
+      ],
+      "@base-ui/react/preview-card": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/preview-card/index.mjs"
+      ],
+      "@base-ui/react/progress": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/progress/index.mjs"
+      ],
+      "@base-ui/react/radio": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/radio/index.mjs"
+      ],
+      "@base-ui/react/radio-group": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/radio-group/index.mjs"
+      ],
+      "@base-ui/react/scroll-area": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/scroll-area/index.mjs"
+      ],
+      "@base-ui/react/select": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/select/index.mjs"
+      ],
+      "@base-ui/react/separator": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/separator/index.mjs"
+      ],
+      "@base-ui/react/slider": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/slider/index.mjs"
+      ],
+      "@base-ui/react/switch": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/switch/index.mjs"
+      ],
+      "@base-ui/react/tabs": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/tabs/index.mjs"
+      ],
+      "@base-ui/react/toast": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/toast/index.mjs"
+      ],
+      "@base-ui/react/toggle": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/toggle/index.mjs"
+      ],
+      "@base-ui/react/toggle-group": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/toggle-group/index.mjs"
+      ],
+      "@base-ui/react/toolbar": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/toolbar/index.mjs"
+      ],
+      "@base-ui/react/tooltip": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/tooltip/index.mjs"
+      ],
+      "@base-ui/react/types": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/types/index.mjs"
+      ],
+      "@base-ui/react/unstable-use-media-query": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/unstable-use-media-query/index.mjs"
+      ],
+      "@base-ui/react/use-render": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/use-render/index.mjs"
+      ],
+      "@base-ui/react/internals/areArraysEqual": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/areArraysEqual.mjs"
+      ],
+      "@base-ui/react/internals/clamp": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/clamp.mjs"
+      ],
+      "@base-ui/react/internals/composite": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/composite/index.mjs"
+      ],
+      "@base-ui/react/internals/constants": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/constants.mjs"
+      ],
+      "@base-ui/react/internals/createBaseUIEventDetails": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/createBaseUIEventDetails.mjs"
+      ],
+      "@base-ui/react/internals/csp-context": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/csp-context/index.mjs"
+      ],
+      "@base-ui/react/internals/direction-context": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/direction-context/index.mjs"
+      ],
+      "@base-ui/react/internals/field-constants": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/field-constants/index.mjs"
+      ],
+      "@base-ui/react/internals/field-register-control": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/field-register-control/index.mjs"
+      ],
+      "@base-ui/react/internals/field-root-context": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/field-root-context/index.mjs"
+      ],
+      "@base-ui/react/internals/filter": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/filter.mjs"
+      ],
+      "@base-ui/react/internals/itemEquality": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/itemEquality.mjs"
+      ],
+      "@base-ui/react/internals/form-context": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/form-context/index.mjs"
+      ],
+      "@base-ui/react/internals/getDisabledMountTransitionStyles": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/getDisabledMountTransitionStyles.mjs"
+      ],
+      "@base-ui/react/internals/getStateAttributesProps": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/getStateAttributesProps.mjs"
+      ],
+      "@base-ui/react/internals/labelable-provider": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/labelable-provider/index.mjs"
+      ],
+      "@base-ui/react/internals/noop": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/noop.mjs"
+      ],
+      "@base-ui/react/internals/reasons": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/reasons.mjs"
+      ],
+      "@base-ui/react/internals/resolveValueLabel": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/resolveValueLabel.mjs"
+      ],
+      "@base-ui/react/internals/RequestQueue": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/RequestQueue.mjs"
+      ],
+      "@base-ui/react/internals/serializeValue": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/serializeValue.mjs"
+      ],
+      "@base-ui/react/internals/shadowDom": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/shadowDom.mjs"
+      ],
+      "@base-ui/react/internals/stateAttributesMapping": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/stateAttributesMapping.mjs"
+      ],
+      "@base-ui/react/internals/temporal": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/temporal/index.mjs"
+      ],
+      "@base-ui/react/internals/temporal-adapter-date-fns": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/temporal-adapter-date-fns/index.mjs"
+      ],
+      "@base-ui/react/internals/temporal-adapter-luxon": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/temporal-adapter-luxon/index.mjs"
+      ],
+      "@base-ui/react/internals/TimeoutManager": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/TimeoutManager.mjs"
+      ],
+      "@base-ui/react/internals/types": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/types.mjs"
+      ],
+      "@base-ui/react/internals/use-button": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/use-button/index.mjs"
+      ],
+      "@base-ui/react/internals/useBaseUiId": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/useBaseUiId.mjs"
+      ],
+      "@base-ui/react/internals/useAnchorPositioning": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/useAnchorPositioning.mjs"
+      ],
+      "@base-ui/react/internals/useAnimationsFinished": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/useAnimationsFinished.mjs"
+      ],
+      "@base-ui/react/internals/useOpenChangeComplete": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/useOpenChangeComplete.mjs"
+      ],
+      "@base-ui/react/internals/usePressAndHold": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/usePressAndHold.mjs"
+      ],
+      "@base-ui/react/internals/useRenderElement": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/useRenderElement.mjs"
+      ],
+      "@base-ui/react/internals/useValueChanged": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/useValueChanged.mjs"
+      ],
+      "@base-ui/react/internals/useTransitionStatus": [
+        "../../../pactor/node_modules/.pnpm/@base-ui+react@1.7.0_@date-fns+tz@1.5.0_@types+react@19.2.18_date-fns@4.4.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/@base-ui/react/internals/useTransitionStatus.mjs"
+      ],
+      "cmdk": [
+        "../../../pactor/node_modules/.pnpm/cmdk@1.1.1_@types+react-dom@19.2.4_@types+react@19.2.18__@types+react@19.2.18_react-dom_b7833f22e642c0a58838e454e2cd1ba9/node_modules/cmdk/dist/index.mjs"
+      ],
+      "react-day-picker": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/dist/esm/index"
+      ],
+      "react-day-picker/style.css": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/src/style.css"
+      ],
+      "react-day-picker/style.module.css": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/src/style.module.css"
+      ],
+      "react-day-picker/src/style.css": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/src/style.css"
+      ],
+      "react-day-picker/src/style.module.css": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/src/style.module.css"
+      ],
+      "react-day-picker/dist/style.css": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/src/style.css"
+      ],
+      "react-day-picker/dist/style.module.css": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/src/style.module.css"
+      ],
+      "react-day-picker/package.json": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/package.json"
+      ],
+      "react-day-picker/locale": [
+        "../../../pactor/node_modules/.pnpm/react-day-picker@10.0.1_@types+react@19.2.18_react@19.2.8/node_modules/react-day-picker/dist/esm/locale"
+      ],
+      "react-resizable-panels": [
+        "../../../pactor/node_modules/.pnpm/react-resizable-panels@4.12.3_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-resizable-panels/dist/react-resizable-panels"
+      ],
+      "embla-carousel-react/package.json": [
+        "../../../pactor/node_modules/.pnpm/embla-carousel-react@8.6.0_react@19.2.8/node_modules/embla-carousel-react/package.json"
+      ],
+      "embla-carousel-react": [
+        "../../../pactor/node_modules/.pnpm/embla-carousel-react@8.6.0_react@19.2.8/node_modules/embla-carousel-react/esm/embla-carousel-react.esm.js"
+      ],
+      "input-otp": [
+        "../../../pactor/node_modules/.pnpm/input-otp@1.5.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/input-otp/dist/index.mjs"
+      ],
+      "input-otp/package.json": [
+        "../../../pactor/node_modules/.pnpm/input-otp@1.5.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/input-otp/package.json"
+      ],
+      "react-grid-layout": [
+        "../../../pactor/node_modules/.pnpm/react-grid-layout@2.3.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-grid-layout/dist/index.mjs"
+      ],
+      "react-grid-layout/core": [
+        "../../../pactor/node_modules/.pnpm/react-grid-layout@2.3.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-grid-layout/dist/core.mjs"
+      ],
+      "react-grid-layout/react": [
+        "../../../pactor/node_modules/.pnpm/react-grid-layout@2.3.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-grid-layout/dist/react.mjs"
+      ],
+      "react-grid-layout/legacy": [
+        "../../../pactor/node_modules/.pnpm/react-grid-layout@2.3.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-grid-layout/dist/legacy.mjs"
+      ],
+      "react-grid-layout/extras": [
+        "../../../pactor/node_modules/.pnpm/react-grid-layout@2.3.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-grid-layout/dist/extras.mjs"
+      ],
+      "react-grid-layout/css/styles.css": [
+        "../../../pactor/node_modules/.pnpm/react-grid-layout@2.3.0_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-grid-layout/css/styles.css"
+      ],
+      "react-syntax-highlighter": [
+        "../../../pactor/node_modules/.pnpm/react-syntax-highlighter@16.1.1_react@19.2.8/node_modules/react-syntax-highlighter/dist/esm/index.js"
       ]
     }
   },
