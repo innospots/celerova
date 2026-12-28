@@ -35,3 +35,12 @@ export type {
   TransitionDecision,
   TransitionGuardContext,
 } from './domain/workflow.js';
+export {
+  combineFilterAst,
+  createTaskDataSource,
+  dataGridRequestToQuerySpec,
+  filtersRecordToFilterAst,
+  queryResultToDataGridResult,
+  toDataGridScalar,
+} from './adapters/data-grid-adapter.js';
+export type { ServerQueryResponseShape } from './adapters/data-grid-adapter.js';
