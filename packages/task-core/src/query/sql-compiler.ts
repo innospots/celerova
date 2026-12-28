@@ -210,7 +210,8 @@ export function compileQuerySpec(
   options?: { searchColumns?: string[]; maxLimit?: number; now?: Date },
 ): CompiledQuery {
   const now = options?.now ?? new Date();
-  const maxLimit = Math.max(1, options?.maxLimit ?? 200);
+  const maxLimitRaw = options?.maxLimit;
+  const maxLimit = maxLimitRaw !== undefined && Number.isFinite(maxLimitRaw) ? Math.max(1, Math.trunc(maxLimitRaw)) : 200;
   const parts: string[] = [];
   const params: unknown[] = [];
 

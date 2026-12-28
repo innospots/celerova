@@ -17,3 +17,21 @@ export {
   resolveDateTokenRange,
 } from './query/sql-compiler.js';
 export type { RelativeDateToken } from './query/sql-compiler.js';
+export {
+  CANCELED_STATUS_CATEGORY,
+  DONE_STATUS_CATEGORY,
+  UnitMismatchError,
+  computeProgressSummary,
+} from './domain/aggregation.js';
+export type {
+  ProgressInputItem,
+  ProgressSummary,
+} from './domain/aggregation.js';
+export { canTransition, evaluateConditionAst } from './domain/workflow.js';
+export type {
+  SchemeStatusDefinition,
+  SchemeTransitionDefinition,
+  StatusSchemeDefinition,
+  TransitionDecision,
+  TransitionGuardContext,
+} from './domain/workflow.js';

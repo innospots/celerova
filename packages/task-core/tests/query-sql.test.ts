@@ -237,4 +237,11 @@ describe('安全边界与日期/搜索补充边界', () => {
     expect(searchOnly.whereSql).toBe("(title LIKE ? ESCAPE '\\' OR priority LIKE ? ESCAPE '\\')");
     expect(searchOnly.params).toEqual(['%a%', '%a%']);
   });
+
+  it('maxLimit 非法或非有限值回退 200，有限小数向下取整且最小为 1', () => {
+    expect(compileQuerySpec({ limit: 500 }, FIELDS, ACTOR, { maxLimit: Number.NaN }).limit).toBe(200);
+    expect(compileQuerySpec({ limit: 500 }, FIELDS, ACTOR, { maxLimit: Infinity }).limit).toBe(200);
+    expect(compileQuerySpec({ limit: 500 }, FIELDS, ACTOR, { maxLimit: 25.9 }).limit).toBe(25);
+    expect(compileQuerySpec({ limit: 500 }, FIELDS, ACTOR, { maxLimit: -5 }).limit).toBe(1);
+  });
 });
