@@ -1,4 +1,4 @@
-import type { StatusSchemeDefinition } from './workflow.js';
+import type { StatusSchemeDefinition } from './workflow';
 
 export const ALLOWED_TASK_CATEGORIES = [
   'todo', 'active', 'waiting', 'review', 'blocked', 'done', 'canceled',

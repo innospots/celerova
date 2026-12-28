@@ -1,4 +1,4 @@
-import type { FilterAstNode } from '../query/types.js';
+import type { FilterAstNode } from '../query/types';
 
 export interface SchemeStatusDefinition {
   id: string;

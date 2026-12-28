@@ -1,6 +1,6 @@
 import type { GanttMilestoneMarker, GanttTask } from '@pactor-pro/components';
 
-import type { TaskViewModel } from './task-types.js';
+import type { TaskViewModel } from './task-types';
 
 export function taskToGanttTask(task: TaskViewModel): GanttTask {
   return {

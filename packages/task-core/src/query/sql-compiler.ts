@@ -6,7 +6,7 @@ import {
   type QueryActorContext,
   type QueryFieldPolicy,
   type QuerySpec,
-} from './types.js';
+} from './types';
 
 export const RELATIVE_DATE_TOKENS = ['today', 'thisWeek', 'lastWeek', 'thisMonth', 'lastMonth'] as const;
 export type RelativeDateToken = (typeof RELATIVE_DATE_TOKENS)[number];

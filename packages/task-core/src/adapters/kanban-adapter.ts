@@ -1,6 +1,6 @@
 import type { KanbanCard, KanbanPriority, SwimlaneItemChange } from '@pactor-pro/components';
 
-import type { TaskPriority, TaskViewModel } from './task-types.js';
+import type { TaskPriority, TaskViewModel } from './task-types';
 
 export const TASK_TO_KANBAN_PRIORITY: Record<TaskPriority, KanbanPriority> = {
   urgent: 'urgent',

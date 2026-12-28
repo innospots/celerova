@@ -6,7 +6,7 @@ import type {
   DataGridValue,
 } from '@pactor-pro/components';
 
-import type { FilterAstNode, QuerySpec } from '../query/types.js';
+import type { FilterAstNode, QuerySpec } from '../query/types';
 
 export function combineFilterAst(
   a?: FilterAstNode,
