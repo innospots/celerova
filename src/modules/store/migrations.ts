@@ -486,6 +486,114 @@ CREATE INDEX IF NOT EXISTS idx_review_reviewer ON review(reviewer_id, status);
 `);
 }
 
+function migrateToV10(db: Database.Database): void {
+  addColumnIfMissing(db, 'task', 'parent_id TEXT');
+  db.exec(`
+CREATE TABLE IF NOT EXISTS relation (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  source_task_id TEXT NOT NULL,
+  target_task_id TEXT NOT NULL,
+  type TEXT NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (source_task_id, target_task_id, type)
+);
+CREATE INDEX IF NOT EXISTS idx_relation_source ON relation(source_task_id, type);
+CREATE INDEX IF NOT EXISTS idx_relation_target ON relation(target_task_id, type);
+CREATE INDEX IF NOT EXISTS idx_task_parent_id ON task(parent_id);
+`);
+}
+
+function migrateToV11(db: Database.Database): void {
+  db.exec(`
+CREATE TABLE IF NOT EXISTS agent_profile (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  principal_id TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  adapter TEXT NOT NULL DEFAULT 'external-pull',
+  skills_json TEXT NOT NULL DEFAULT '[]',
+  control_caps_json TEXT NOT NULL DEFAULT '{"pause":true,"resume":true,"cancel":true}',
+  claim_mode TEXT NOT NULL DEFAULT 'manual',
+  max_attempts INTEGER NOT NULL DEFAULT 3,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  config_ref TEXT,
+  last_heartbeat_at TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_agent_profile_workspace ON agent_profile(workspace_id, enabled);
+
+CREATE TABLE IF NOT EXISTS run (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  agent_profile_id TEXT NOT NULL,
+  bot_principal_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'queued',
+  attempt INTEGER NOT NULL DEFAULT 1,
+  max_attempts INTEGER NOT NULL DEFAULT 3,
+  lease_token TEXT,
+  lease_expires_at TEXT,
+  progress REAL,
+  step TEXT,
+  last_heartbeat_at TEXT,
+  started_at TEXT,
+  ended_at TEXT,
+  last_message TEXT NOT NULL DEFAULT '',
+  triggered_by TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_run_active_unique ON run(task_id) WHERE status IN ('queued','running','waiting_input','waiting_approval','paused');
+CREATE INDEX IF NOT EXISTS idx_run_workspace_status ON run(workspace_id, status);
+CREATE INDEX IF NOT EXISTS idx_run_bot_status ON run(bot_principal_id, status);
+CREATE INDEX IF NOT EXISTS idx_run_task_created ON run(task_id, created_at);
+
+CREATE TABLE IF NOT EXISTS run_event (
+  id TEXT PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  attempt INTEGER NOT NULL,
+  event_id TEXT NOT NULL,
+  type TEXT NOT NULL,
+  level TEXT NOT NULL DEFAULT 'info',
+  message TEXT NOT NULL DEFAULT '',
+  payload_json TEXT NOT NULL DEFAULT '{}',
+  is_stale INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  UNIQUE(run_id, event_id)
+);
+CREATE INDEX IF NOT EXISTS idx_run_event_run_attempt ON run_event(run_id, attempt, created_at);
+`);
+}
+
+function migrateToV12(db: Database.Database): void {
+  db.exec(`
+CREATE TABLE IF NOT EXISTS bot_api_token (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  principal_id TEXT NOT NULL,
+  agent_profile_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  token_prefix TEXT NOT NULL,
+  scopes_json TEXT NOT NULL DEFAULT '["run.claim","run.heartbeat","run.events","run.report"]',
+  status TEXT NOT NULL DEFAULT 'active',
+  expires_at TEXT,
+  last_used_at TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  revoked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_bot_token_profile ON bot_api_token(workspace_id, agent_profile_id, status);
+CREATE INDEX IF NOT EXISTS idx_bot_token_principal ON bot_api_token(workspace_id, principal_id);
+`);
+}
+
 const MIGRATIONS: Array<{ version: number; name: string; up: (db: Database.Database) => void }> = [
   { version: 1, name: '001-initial-task-tables', up: (db) => db.exec(V1_SCHEMA_SQL) },
   { version: 2, name: '002-workspace-project-task-core', up: migrateToV2 },
@@ -496,6 +604,9 @@ const MIGRATIONS: Array<{ version: number; name: string; up: (db: Database.Datab
   { version: 7, name: '007-labels', up: migrateToV7 },
   { version: 8, name: '008-saved-query-navigation', up: migrateToV8 },
   { version: 9, name: '009-artifacts-and-reviews', up: migrateToV9 },
+  { version: 10, name: '010-task-relations', up: migrateToV10 },
+  { version: 11, name: '011-agent-profiles-and-runs', up: migrateToV11 },
+  { version: 12, name: '012-bot-api-tokens', up: migrateToV12 },
 ];
 
 export function runTaskMigrations(db: Database.Database): void {

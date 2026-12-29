@@ -1,0 +1,462 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T05:27:38.283687+00:00",
+  "title": "Design System: Celerova",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "墨黑 Ink",
+        "canonical": "#171717",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "墨白字 Ink On Light",
+        "canonical": "#fafafa",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "纸白 Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "surface-canvas": {
+        "role": "neutral",
+        "displayName": "画布灰 Canvas",
+        "canonical": "#fafafa",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "近黑正文 Ink Body",
+        "canonical": "#0a0a0a",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "浅石灰 Mist",
+        "canonical": "#f5f5f5",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "石灰字 Muted Ink",
+        "canonical": "#737373",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "细线灰 Hairline",
+        "canonical": "#e5e5e5",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "input-border": {
+        "role": "neutral",
+        "displayName": "输入描边灰 Input Border",
+        "canonical": "#cecece",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "ring": {
+        "role": "neutral",
+        "displayName": "焦点环灰 Focus Ring",
+        "canonical": "#737373",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dedede",
+          "#f2f2f2"
+        ]
+      },
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "失败朱红 Signal Red",
+        "canonical": "#e7000b",
+        "tonalRamp": [
+          "#3b1113",
+          "#8a0007",
+          "#c70009",
+          "#ff0511",
+          "#ff424b",
+          "#ff8086",
+          "#f0cccd",
+          "#f9ebec"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "成功青绿 Signal Green",
+        "canonical": "#00bc7d",
+        "tonalRamp": [
+          "#113b2d",
+          "#008a5c",
+          "#00c784",
+          "#05ffab",
+          "#42ffc0",
+          "#80ffd4",
+          "#ccf0e4",
+          "#ebf9f5"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "警示琥珀 Signal Amber",
+        "canonical": "#fe9a00",
+        "tonalRamp": [
+          "#3b2b11",
+          "#8a5300",
+          "#c77900",
+          "#ff9d05",
+          "#ffb542",
+          "#ffcd80",
+          "#f0e2cc",
+          "#f9f4eb"
+        ]
+      },
+      "info": {
+        "role": "tertiary",
+        "displayName": "信息蓝 Signal Blue",
+        "canonical": "#2b7fff",
+        "tonalRamp": [
+          "#11223b",
+          "#00378a",
+          "#004fc7",
+          "#0568ff",
+          "#428dff",
+          "#80b2ff",
+          "#ccdaf0",
+          "#ebf1f9"
+        ]
+      },
+      "tone-teal": {
+        "role": "tertiary",
+        "displayName": "辅助青 Teal Tone",
+        "canonical": "#17b6a8",
+        "tonalRamp": [
+          "#163734",
+          "#0f7a71",
+          "#16b1a3",
+          "#21e3d2",
+          "#57eadd",
+          "#8ef1e8",
+          "#d0ecea",
+          "#edf8f7"
+        ]
+      },
+      "tone-sky": {
+        "role": "tertiary",
+        "displayName": "辅助天蓝 Sky Tone",
+        "canonical": "#2ea2e5",
+        "tonalRamp": [
+          "#162b37",
+          "#0f537a",
+          "#1678b1",
+          "#219ce3",
+          "#57b4ea",
+          "#8ecdf1",
+          "#d0e2ec",
+          "#edf4f8"
+        ]
+      },
+      "tone-violet": {
+        "role": "tertiary",
+        "displayName": "辅助紫 Violet Tone",
+        "canonical": "#8c67f2",
+        "tonalRamp": [
+          "#1e1538",
+          "#2a0b7f",
+          "#3c10b7",
+          "#5119eb",
+          "#7b51f0",
+          "#a68af5",
+          "#d7ceed",
+          "#efecf8"
+        ]
+      },
+      "tone-rose": {
+        "role": "tertiary",
+        "displayName": "辅助玫红 Rose Tone",
+        "canonical": "#f4455d",
+        "tonalRamp": [
+          "#391419",
+          "#820818",
+          "#bc0b23",
+          "#f11331",
+          "#f44d64",
+          "#f88796",
+          "#eeced2",
+          "#f8ecee"
+        ]
+      },
+      "tone-amber": {
+        "role": "tertiary",
+        "displayName": "辅助琥珀 Amber Tone",
+        "canonical": "#ee9e10",
+        "tonalRamp": [
+          "#392b14",
+          "#815609",
+          "#ba7c0d",
+          "#efa115",
+          "#f3b84e",
+          "#f7cf88",
+          "#eee2ce",
+          "#f8f4ec"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "大号标题与 Statistic 大数字。"
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "页面级标题（如任务视图 h1，20px）。"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Pactor Card 标题与区块小标题（16px）。"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "正文、按钮、表单控件与列表正文（14px）。"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "辅助说明、元数据、事件流标签（12px）。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "login-panel",
+        "value": "0 20px 25px -5px #0000001a, 0 8px 10px -6px #0000001a",
+        "purpose": "登录面板等少数悬浮容器；常规业务卡片保持无阴影。"
+      },
+      {
+        "name": "chat-subtle",
+        "value": "0 1px 2px #0000000a",
+        "purpose": "Pactor 聊天模块内已有的极轻分隔阴影。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "pactor-color-transition",
+        "value": "background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease",
+        "purpose": "Pactor Button/Segment 状态颜色过渡；截图对比前等待过渡结束。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "唯一主行动按钮：墨黑底近白字，8px 圆角，无阴影。",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">创建排队执行</button>",
+      "css": ".ds-btn-primary { background: var(--primary, #171717); color: var(--primary-foreground, #fafafa); border: 0; border-radius: var(--radius, 8px); padding: 8px 16px; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; cursor: pointer; transition: background-color 0.15s ease, opacity 0.15s ease; } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:focus-visible { outline: 2px solid var(--ring, #737373); outline-offset: 2px; } .ds-btn-primary:active { opacity: 0.8; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "次级操作按钮：白底 1px 浅灰边框，与主按钮同尺寸同字重。",
+      "html": "<button class=\"ds-btn-default\" type=\"button\">刷新负载</button>",
+      "css": ".ds-btn-default { background: var(--background, #ffffff); color: var(--foreground, #0a0a0a); border: 1px solid var(--border, #e5e5e5); border-radius: var(--radius, 8px); padding: 8px 16px; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; font-weight: 500; line-height: 20px; cursor: pointer; transition: background-color 0.15s ease; } .ds-btn-default:hover { background: var(--muted, #f5f5f5); } .ds-btn-default:focus-visible { outline: 2px solid var(--ring, #737373); outline-offset: 2px; } .ds-btn-default:active { background: var(--muted, #f5f5f5); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "标准 36px 高输入框：白底、1px #cecece 描边、8px 圆角。",
+      "html": "<input class=\"ds-input\" type=\"text\" aria-label=\"新Bot名称\" placeholder=\"演示执行 Bot\" value=\"演示执行 Bot\" />",
+      "css": ".ds-input { background: var(--input-background, #ffffff); color: var(--input-foreground, #0a0a0a); border: 1px solid var(--input, #cecece); border-radius: 8px; height: 36px; padding: 4px 12px; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; line-height: 20px; } .ds-input:hover { border-color: var(--ring, #737373); } .ds-input:focus-visible { outline: 2px solid var(--ring, #737373); outline-offset: 1px; border-color: var(--ring, #737373); }"
+    },
+    {
+      "name": "Card Container",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "白底细线扁平卡片：10px 圆角、16px 内边距、无投影。",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">Agent 执行（Run 与租约）</div><div class=\"ds-card-desc\">Bot 执行状态与任务业务状态严格分离。</div><div class=\"ds-card-body\">卡片正文内容 14px</div></div>",
+      "css": ".ds-card { background: var(--card, #ffffff); color: var(--card-foreground, #0a0a0a); border: 1px solid var(--border, #e5e5e5); border-radius: 10px; padding: 16px; box-shadow: none; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-card-title { font-size: 16px; font-weight: 600; line-height: 22px; color: var(--foreground, #0a0a0a); } .ds-card-desc { margin-top: 4px; font-size: 12px; line-height: 18px; color: var(--muted-foreground, #737373); } .ds-card-body { margin-top: 12px; font-size: 14px; line-height: 20px; }"
+    },
+    {
+      "name": "Segmented Item",
+      "kind": "chip",
+      "refersTo": "segmented-item",
+      "description": "分段筛选组：浅灰轨道上的 32px 高选项，选中项白底。",
+      "html": "<div class=\"ds-seg\"><button type=\"button\" class=\"ds-seg-item ds-seg-active\">活跃执行</button><button type=\"button\" class=\"ds-seg-item\">异常失败失联</button></div>",
+      "css": ".ds-seg { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: var(--muted, #f5f5f5); font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-seg-item { border: 0; background: transparent; color: var(--foreground, #0a0a0a); border-radius: 6px; height: 32px; padding: 0 12px; font-size: 14px; font-weight: 500; line-height: 20px; cursor: pointer; transition: background-color 0.15s ease; } .ds-seg-item:hover { background: rgba(255,255,255,0.65); } .ds-seg-item:focus-visible { outline: 2px solid var(--ring, #737373); outline-offset: 1px; } .ds-seg-active, .ds-seg-active:hover { background: var(--background, #ffffff); color: var(--primary, #171717); }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "custom",
+      "refersTo": "badge-neutral",
+      "description": "Run 与审核状态徽标，状态映射集中且不做装饰。",
+      "html": "<span class=\"ds-badges\"><span class=\"ds-badge ds-badge-solid\">运行中</span><span class=\"ds-badge ds-badge-danger\">已失联</span><span class=\"ds-badge ds-badge-outline\">已暂停</span></span>",
+      "css": ".ds-badges { display: inline-flex; gap: 6px; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-badge { display: inline-flex; align-items: center; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 500; line-height: 18px; border: 1px solid transparent; } .ds-badge-solid { background: var(--primary, #171717); color: var(--primary-foreground, #fafafa); } .ds-badge-danger { background: var(--destructive, #e7000b); color: #fafafa; } .ds-badge-outline { background: transparent; color: var(--foreground, #0a0a0a); border-color: var(--border, #e5e5e5); }"
+    },
+    {
+      "name": "Run Timeline Item",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "详情 Run 卡片的可展开事件行：attempt 标签 + type Tag + 描述 + 晚到标记。",
+      "html": "<div class=\"ds-ev\"><span class=\"ds-ev-meta\">第 1 次</span><span class=\"ds-ev-tag\">late_result</span><span class=\"ds-ev-msg\">旧执行晚到结果</span><span class=\"ds-ev-stale\">晚到结果·未生效</span></div>",
+      "css": ".ds-ev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 12px; line-height: 20px; color: var(--foreground, #0a0a0a); } .ds-ev-meta { color: var(--muted-foreground, #737373); } .ds-ev-tag { border: 1px solid var(--border, #e5e5e5); border-radius: 6px; padding: 0 6px; background: var(--muted, #f5f5f5); } .ds-ev-stale { border-radius: 6px; padding: 0 6px; background: color-mix(in srgb, var(--warning, #fe9a00) 18%, #ffffff); color: #7c2d12; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Ledger（克制的工程账本）",
+    "overview": "Celerova 的界面是一个高密度、可扫读的工程协作操作台（Operate 模式）。视觉信任感来自准确的信息层级与稳定的一致结构，而不是装饰：白色或近白画布上，以浅灰细线（`--border`）划分卡片、面板与分组，用近黑色（`--primary`）承担唯一的主行动按钮与关键选中态，把色彩留给真正需要一眼识别的业务信号——状态类别、标签、优先级、进度分段与运行结果（成功、警告、失败）。\n\n底层完全继承 Pactor UI / Pactor Shell 的中性主题变量（`lab()` 色彩空间）与 Tailwind v4 工具类，同时通过 `@pactor-app/shell` 的 `/themes/[skin]` 提供 14 套东方传统色皮肤（如 `zhu-cao`、`jin-yun`、`qiu-xiang`）供用户在主题设置中切换。新增组件必须消费 Pactor 语义 CSS 变量（`var(--background)`、`var(--border)`、`var(--primary)`、`var(--muted-foreground)` 等）而非写死一套平行色板，才能与皮肤切换和暗色模式兼容。",
+    "keyCharacteristics": [
+      "单色骨架 + 语义着色：黑白灰承担 90% 界面面积，状态色与 tone 色板只在状态徽标、标签、进度段和警示处出现。",
+      "细线分层而非阴影堆叠：默认卡片与面板无阴影（`--card-shadow: none`），靠 1px 浅灰边框与 `surface-canvas` / `background` 的明度差分层。",
+      "紧凑控件与明确行高：控件按 24 / 32 / 36 / 40px 四档高度组织，正文与按钮以 14px 为主字号，辅助说明与元信息用 12px。",
+      "组件优先使用 Pactor 与 Pactor Pro：优先复用 `@pactor-app/ui/components` 的纯 React 组件与 Pactor Pro 的 Kanban、DataGrid、ProgressBreakdownCard，避免自造平行组件。"
+    ],
+    "rules": [
+      {
+        "name": "The Quiet Skeleton Rule.",
+        "body": "中性骨架规则：主按钮、主选中态一律使用 `--primary` 墨黑，不要用鲜艳品牌色铺满按钮或卡片；彩色只从语义状态与标签系统里出来。换肤与暗色模式依赖这一约定才能正确工作。",
+        "section": "colors"
+      },
+      {
+        "name": "The Hairline Surface Rule.",
+        "body": "细线优先于阴影：新面板默认白底（`--background`）+ 1px `var(--border, #e5e5e5)` 边框 + `10px` 圆角，不额外加投影。",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Size Detail Rule.",
+        "body": "详情区双字号规则：详情面板与事件流列表只用 14px 正文与 12px 辅助字两档，避免在同一屏里混入 13px、15px、18px 等零碎字号（现有卡片内联 `fontSize: 13` 仅作过渡，新写组件统一收敛到 12 或 14）。",
+        "section": "typography"
+      },
+      {
+        "name": "The Minmax-Zero Rule.",
+        "body": "弹性列不撑屏规则：任何多列网格里的内容列必须写成 `minmax(0, 1fr)` 并给内部容器 `min-width: 0`，禁止裸写 `1fr` 导致 Kanban 或长 Token 字符串把整页撑出横向滚动。",
+        "section": "colors"
+      },
+      {
+        "name": "The No-Routine-Shadow Rule.",
+        "body": "常规零阴影规则：业务卡片、Run 条目、表单容器一律保持 `box-shadow: none`；若视觉层次不够，先检查边框与留白，而不是加阴影。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** 新增界面优先使用 Pactor（`@pactor-app/ui/components`）与 Pactor Pro（`@pactor-app/blocks` / `@pactor-pro/components`）已有纯 React 组件，尤其是 `Card / Button / Input / Textarea / Checkbox / Segmented / Badge / Tag / Statistic`；`Table / Dialog / Tabs / Drawer` 等内部依赖 DSL renderer 的组件不要脱离 DSL 直接裸用。",
+      "**Do** 所有颜色、边框、圆角通过 `var(--border)`、`var(--primary)`、`var(--muted-foreground)`、`var(--radius)` 等 Pactor 语义变量消费，确保 `/settings/themes` 换肤与暗色模式不脱节。",
+      "**Do** 多列布局统一写 `minmax(0, 1fr)` 与 `min-width: 0`，长 ID、长 secret、长 URL 配 `word-break: break-all` 或 `flex-wrap: wrap`。",
+      "**Do** 状态徽标文案与颜色映射保持集中字典管理（如 Run 九态中文映射：排队中/运行中/等待输入/等待审批/已暂停/执行成功/执行失败/已取消/已失联），业务状态与执行 Run 状态文案在视觉上明确区分。",
+      "**Do** 截图验收或 E2E 文案断言前等待约 250–400ms 或明确条件等待，避开按钮 variant 切换的颜色过渡中间帧。"
+    ],
+    "donts": [
+      "**Don't** 给业务卡片、详情容器或 Run 条目添加自定义投影阴影（保持 `--card-shadow: none` 的细线扁平感）。",
+      "**Don't** 引入新的品牌强调色（如亮紫、渐变蓝紫背景）替代 `--primary` 墨黑主按钮；也避免使用紫蓝渐变文字、发光装饰球等通用模板装饰。",
+      "**Don't** 写死浅色 hex（如 `color: '#333'`、`background: '#fff'` 不带变量回退）导致换肤或暗色模式失效；内联样式中允许 `var(--border, #e5e5e5)` 这种带兜底的语义变量写法。",
+      "**Don't** 使用 Pactor `Button` 不支持的 variant/size（`outline`、`secondary`、`sm`）或指望 `Button` 透传 `data-testid` / `aria-label`。",
+      "**Don't** 把 Bot 的高频运行日志直接渲染进普通评论流区域；摘要走带「Bot 摘要」标识的摘要卡，详细日志放在 Run 面板可折叠的事件流里。"
+    ]
+  }
+}

@@ -17,6 +17,8 @@ import { TaskBoardView } from '../src/frontend/components/TaskBoardView';
 import { TaskFieldsSettings } from '../src/frontend/components/TaskFieldsSettings';
 import { MilestonesView } from '../src/frontend/components/MilestonesView';
 import { NotificationCenterView } from '../src/frontend/components/NotificationCenterView';
+import { WorkspaceWorkbench } from '../src/frontend/components/WorkspaceWorkbench';
+import { ProjectWorkbench } from '../src/frontend/components/ProjectWorkbench';
 
 export const extensions = {
   components: {
@@ -35,6 +37,8 @@ export const extensions = {
     TaskFieldsSettings,
     MilestonesView,
     NotificationCenterView,
+    WorkspaceWorkbench,
+    ProjectWorkbench,
   },
   actions: {},
 };

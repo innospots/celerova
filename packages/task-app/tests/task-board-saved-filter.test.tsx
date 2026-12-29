@@ -26,6 +26,12 @@ describe('TaskBoardView 集成过滤标签面板应用保存筛选', () => {
     ];
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
+    if (method === 'GET' && url.endsWith('/runs')) {
+      return { ok: true, status: 200, json: async () => ({ runs: [], activeRun: null }) } as Response;
+    }
+    if (method === 'GET' && url.endsWith('/agent-profiles')) {
+      return { ok: true, status: 200, json: async () => ({ profiles: [] }) } as Response;
+    }
     if (method === 'GET' && (url.endsWith('/artifacts') || url.endsWith('/reviews'))) {
       return { ok: true, status: 200, json: async () => ({ artifacts: [], reviews: [] }) } as Response;
     }
@@ -63,7 +69,16 @@ describe('TaskBoardView 集成过滤标签面板应用保存筛选', () => {
           }),
         } as Response;
       }
-      throw new Error(`Unexpected ${method} ${url}`);
+      if (method === 'GET' && (url.endsWith('/children') || url.endsWith('/relations'))) {
+      return { ok: true, status: 200, json: async () => ({ items: [], summary: { totalCount: 0, doneCount: 0, completionRate: null }, dependencies: [], dependents: [], related: [], unmetDependencyCount: 0, dependencyBlocked: false, hasHiddenDependencies: false }) } as Response;
+    }
+    if (method === 'GET' && url.startsWith('/api/v1/tasks?')) {
+      return { ok: true, status: 200, json: async () => ({ rows: [], rowCount: 0 }) } as Response;
+    }
+    if (method === 'GET' && /^\/api\/v1\/tasks\/[^/]+$/.test(url)) {
+      return { ok: true, status: 200, json: async () => ({ task: { id: url.split('/').pop(), version: 1, parentId: null } }) } as Response;
+    }
+    throw new Error(`Unexpected ${method} ${url}`);
     });
 
     render(<TaskBoardView fetcher={fetcher} />);

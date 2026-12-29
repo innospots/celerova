@@ -68,6 +68,34 @@ export class ReviewNotFoundError extends Error {
   }
 }
 
+export class RelationNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Relation not found: ${id}`);
+    this.name = 'RelationNotFoundError';
+  }
+}
+
+export class AgentProfileNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Agent profile not found: ${id}`);
+    this.name = 'AgentProfileNotFoundError';
+  }
+}
+
+export class RunNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Run not found: ${id}`);
+    this.name = 'RunNotFoundError';
+  }
+}
+
+export class BotTokenNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Bot token not found: ${id}`);
+    this.name = 'BotTokenNotFoundError';
+  }
+}
+
 export class VersionConflictError extends Error {
   constructor(id: string) {
     super(`Version conflict for resource: ${id}`);

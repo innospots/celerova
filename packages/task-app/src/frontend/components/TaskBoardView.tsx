@@ -28,6 +28,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TaskDetailShell, type TaskDetailPropertyEntry } from './TaskDetailShell';
 import { TaskCollaborationPanel } from './TaskCollaborationPanel';
 import { TaskReviewPanel } from './TaskReviewPanel';
+import { TaskRelationsPanel } from './TaskRelationsPanel';
+import { TaskRunsPanel } from './TaskRunsPanel';
+import { AgentWorkloadPanel } from './AgentWorkloadPanel';
 import { SavedQueryNavPanel, type AppliedSavedSpec } from './SavedQueryNavPanel';
 import { combineFilters } from '../saved-query-utils';
 import {
@@ -294,6 +297,10 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       alive = false;
     };
   }, [fetcher, deepLinkTargetId]);
+
+  const [detailReviewRefresh, setDetailReviewRefresh] = useState(0);
+  const [runsRefresh, setRunsRefresh] = useState(0);
+  const [viewMode, setViewMode] = useState<'board' | 'agent'>('board');
 
   const selected = useMemo(
     () => tasks.find((t) => t.id === selectedId) ?? (deepLinkTask && deepLinkTask.id === selectedId ? deepLinkTask : null),
@@ -626,10 +633,17 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
               <Button
                 key={item.key}
                 text={item.label}
-                variant={savedQuery === item.key ? 'primary' : 'default'}
-                onClick={() => { setSavedQuery(item.key); setAppliedSavedSpec(null); }}
+                variant={viewMode === 'board' && savedQuery === item.key ? 'primary' : 'default'}
+                onClick={() => { setViewMode('board'); setSavedQuery(item.key); setAppliedSavedSpec(null); }}
               />
             ))}
+            <span data-testid="agent-view-tab">
+              <Button
+                text="Agent 正在执行"
+                variant={viewMode === 'agent' ? 'primary' : 'default'}
+                onClick={() => setViewMode('agent')}
+              />
+            </span>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <span data-testid="open-create-task">
@@ -744,157 +758,182 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
           </div>
         )}
 
-        <ProgressBreakdownCard
-          title="当前视图进度"
-          scopeNotice="服务端按同一过滤条件聚合，已取消任务不计入完成率分母"
-          totalLabel={summary ? `共 ${summary.total} 项有效任务` : '加载中…'}
-          completionRate={summary?.completionRate ?? null}
-          segments={segments}
-          metrics={[{ key: 'loaded', label: '已加载任务', value: tasks.length }]}
-        />
+        {viewMode === 'agent' ? (
+          <AgentWorkloadPanel
+            fetcher={fetcher}
+            onOpenTask={(taskId) => {
+              setViewMode('board');
+              setSavedQuery('all');
+              setSelectedId(taskId);
+              void reload();
+              fetcher(`/api/v1/tasks/${encodeURIComponent(taskId)}`)
+                .then(async (res) => {
+                  const body = (await res.json().catch(() => ({}))) as { task?: Record<string, unknown> };
+                  if (res.ok && body.task) {
+                    setDeepLinkRaw(body.task);
+                    setDeepLinkTask(rowToTaskViewModel(body.task));
+                  }
+                })
+                .catch(() => undefined);
+            }}
+          />
+        ) : (
+<>
+          <ProgressBreakdownCard
+            title="当前视图进度"
+            scopeNotice="服务端按同一过滤条件聚合，已取消任务不计入完成率分母"
+            totalLabel={summary ? `共 ${summary.total} 项有效任务` : '加载中…'}
+            completionRate={summary?.completionRate ?? null}
+            segments={segments}
+            metrics={[{ key: 'loaded', label: '已加载任务', value: tasks.length }]}
+          />
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, minWidth: 0 }}>
-          <div style={{ minWidth: 0, width: '100%' }}>
-            <Kanban
-              labels={kanbanLabelDefs}
-              columns={kanbanColumns}
-              cards={kanbanCards}
-              onItemChange={onKanbanItemChange}
-              onSelectedCardChange={(card) => setSelectedId(card?.id ?? null)}
-              editorMode="external"
-              height={420}
-            />
-          </div>
-
-          {selected && (
-            <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'grid', gap: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <Button text="关闭详情" onClick={() => setSelectedId(null)} />
-              </div>
-              <TaskDetailShell
-                title={selected.title}
-                statusLabel={CATEGORY_LABELS[selected.statusCategory] ?? selected.statusCategory}
-                properties={detailProperties}
-                readOnly
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, minWidth: 0 }}>
+            <div style={{ minWidth: 0, width: '100%' }}>
+              <Kanban
+                labels={kanbanLabelDefs}
+                columns={kanbanColumns}
+                cards={kanbanCards}
+                onItemChange={onKanbanItemChange}
+                onSelectedCardChange={(card) => setSelectedId(card?.id ?? null)}
+                editorMode="external"
+                height={420}
               />
-              <div
-                data-testid="detail-custom-fields"
-                style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: 14 }}>自定义属性</strong>
-                  <span data-testid="save-custom-fields">
-                    <Button text="保存自定义属性" variant="primary" loading={savingCustom} onClick={() => void handleSaveCustomFields()} />
-                  </span>
-                </div>
-                {detailCustomFields.length === 0 ? (
-                  <div style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>当前任务类型暂无可用自定义属性</div>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
-                    {detailCustomFields.map(({ field, required }) => {
-                      const view = fieldApiToView(field);
-                      return (
-                        <div key={field.fieldId} data-custom-field={field.fieldId} style={{ display: 'grid', gap: 4 }}>
-                          <span style={{ fontSize: 13 }}>{field.label}{required ? ' *' : ''}</span>
-                          <MetaFieldInput
-                            valueType={view.valueType}
-                            cardinality={view.cardinality}
-                            options={field.valueType === 'user' ? memberOptions : view.options}
-                            unit={view.unit}
-                            precision={view.precision}
-                            emptyLabel={view.emptyLabel}
-                            value={coerceFieldValue(customDraft[field.fieldId]) ?? undefined}
-                            onChange={(next) => {
-                              setCustomDraft((prev) => ({ ...prev, [field.fieldId]: next }));
-                              setCustomDirty((prev) => ({ ...prev, [field.fieldId]: true }));
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-              <div data-testid="core-fields-editor" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ fontSize: 14 }}>执行信息</strong>
-                  <span data-testid="save-core-fields">
-                    <Button text="保存执行信息" variant="primary" loading={savingCore} onClick={() => void handleSaveCore()} />
-                  </span>
-                </div>
-                <div style={{ display: 'grid', gap: 10 }}>
-                  <div style={{ display: 'grid', gap: 4 }}>
-                    <span style={{ fontSize: 13 }}>优先级</span>
-                    <Segmented
-                      options={PRIORITY_OPTIONS}
-                      value={String(coreDraft.priority ?? 'normal')}
-                      onChange={(v) => {
-                        setCoreDraft((prev) => ({ ...prev, priority: String(v) }));
-                        setCoreDirty((prev) => ({ ...prev, priority: true }));
-                      }}
-                    />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
-                    <div style={{ display: 'grid', gap: 4 }}>
-                      <span style={{ fontSize: 13 }}>负责人</span>
-                      <MetaFieldInput
-                        valueType="user" options={memberOptions}
-                        value={coerceFieldValue(coreDraft.ownerId) ?? undefined}
-                        onChange={(next) => { setCoreDraft((p) => ({ ...p, ownerId: next ?? null })); setCoreDirty((p) => ({ ...p, ownerId: true })); }}
-                      />
-                    </div>
-                    <div style={{ display: 'grid', gap: 4 }}>
-                      <span style={{ fontSize: 13 }}>执行者</span>
-                      <MetaFieldInput
-                        valueType="user" options={memberOptions}
-                        value={coerceFieldValue(coreDraft.assigneeId) ?? undefined}
-                        onChange={(next) => { setCoreDraft((p) => ({ ...p, assigneeId: next ?? null })); setCoreDirty((p) => ({ ...p, assigneeId: true })); }}
-                      />
-                    </div>
-                    <div style={{ display: 'grid', gap: 4 }}>
-                      <span style={{ fontSize: 13 }}>截止时间</span>
-                      <MetaFieldInput
-                        valueType="date"
-                        value={typeof coreDraft.dueDate === 'string' ? coreDraft.dueDate : undefined}
-                        onChange={(next) => { setCoreDraft((p) => ({ ...p, dueDate: next ?? null })); setCoreDirty((p) => ({ ...p, dueDate: true })); }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div data-testid="task-labels-editor" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <strong style={{ fontSize: 14 }}>任务标签</strong>
-                  <span data-testid="save-task-labels">
-                    <Button text="保存标签" variant="primary" loading={savingLabels} onClick={() => void handleSaveLabels()} />
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                  {activeLabelChoices.length === 0 ? (
-                    <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>暂无可用标签，可在下方快速新建或到设置页维护。</span>
-                  ) : activeLabelChoices.map((l) => (
-                    <Checkbox
-                      key={l.id}
-                      label={l.lifecycle === 'archived' ? `${l.name}（已归档）` : l.name}
-                      value={labelDraft.includes(l.id)}
-                      onChange={(checked) => setLabelDraft((prev) => checked ? [...new Set([...prev, l.id])] : prev.filter((x) => x !== l.id))}
-                    />
-                  ))}
-                </div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Input ariaLabel="详情新标签名称" value={newLabelName} placeholder="新建标签名称…" onChange={setNewLabelName} />
-                  <Button text="新建并添加标签" onClick={() => void handleQuickCreateLabel()} />
-                </div>
-              </div>
-
-              <TaskReviewPanel key={selected.id} taskId={selected.id} fetcher={fetcher} onTaskChanged={() => void reload()} />
-              <TaskCollaborationPanel key={selected.id} taskId={selected.id} fetcher={fetcher} />
             </div>
-          )}
 
-          <DataGrid key={savedQuery} columns={GRID_COLUMNS} dataSource={dataSource} locale="zh-CN" maxHeight={360} />
-        </div>
+            {selected && (
+              <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'grid', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <Button text="关闭详情" onClick={() => setSelectedId(null)} />
+                </div>
+                <TaskDetailShell
+                  title={selected.title}
+                  statusLabel={CATEGORY_LABELS[selected.statusCategory] ?? selected.statusCategory}
+                  properties={detailProperties}
+                  readOnly
+                />
+                <div
+                  data-testid="detail-custom-fields"
+                  style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: 14 }}>自定义属性</strong>
+                    <span data-testid="save-custom-fields">
+                      <Button text="保存自定义属性" variant="primary" loading={savingCustom} onClick={() => void handleSaveCustomFields()} />
+                    </span>
+                  </div>
+                  {detailCustomFields.length === 0 ? (
+                    <div style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>当前任务类型暂无可用自定义属性</div>
+                  ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+                      {detailCustomFields.map(({ field, required }) => {
+                        const view = fieldApiToView(field);
+                        return (
+                          <div key={field.fieldId} data-custom-field={field.fieldId} style={{ display: 'grid', gap: 4 }}>
+                            <span style={{ fontSize: 13 }}>{field.label}{required ? ' *' : ''}</span>
+                            <MetaFieldInput
+                              valueType={view.valueType}
+                              cardinality={view.cardinality}
+                              options={field.valueType === 'user' ? memberOptions : view.options}
+                              unit={view.unit}
+                              precision={view.precision}
+                              emptyLabel={view.emptyLabel}
+                              value={coerceFieldValue(customDraft[field.fieldId]) ?? undefined}
+                              onChange={(next) => {
+                                setCustomDraft((prev) => ({ ...prev, [field.fieldId]: next }));
+                                setCustomDirty((prev) => ({ ...prev, [field.fieldId]: true }));
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div data-testid="core-fields-editor" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ fontSize: 14 }}>执行信息</strong>
+                    <span data-testid="save-core-fields">
+                      <Button text="保存执行信息" variant="primary" loading={savingCore} onClick={() => void handleSaveCore()} />
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gap: 10 }}>
+                    <div style={{ display: 'grid', gap: 4 }}>
+                      <span style={{ fontSize: 13 }}>优先级</span>
+                      <Segmented
+                        options={PRIORITY_OPTIONS}
+                        value={String(coreDraft.priority ?? 'normal')}
+                        onChange={(v) => {
+                          setCoreDraft((prev) => ({ ...prev, priority: String(v) }));
+                          setCoreDirty((prev) => ({ ...prev, priority: true }));
+                        }}
+                      />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                      <div style={{ display: 'grid', gap: 4 }}>
+                        <span style={{ fontSize: 13 }}>负责人</span>
+                        <MetaFieldInput
+                          valueType="user" options={memberOptions}
+                          value={coerceFieldValue(coreDraft.ownerId) ?? undefined}
+                          onChange={(next) => { setCoreDraft((p) => ({ ...p, ownerId: next ?? null })); setCoreDirty((p) => ({ ...p, ownerId: true })); }}
+                        />
+                      </div>
+                      <div style={{ display: 'grid', gap: 4 }}>
+                        <span style={{ fontSize: 13 }}>执行者</span>
+                        <MetaFieldInput
+                          valueType="user" options={memberOptions}
+                          value={coerceFieldValue(coreDraft.assigneeId) ?? undefined}
+                          onChange={(next) => { setCoreDraft((p) => ({ ...p, assigneeId: next ?? null })); setCoreDirty((p) => ({ ...p, assigneeId: true })); }}
+                        />
+                      </div>
+                      <div style={{ display: 'grid', gap: 4 }}>
+                        <span style={{ fontSize: 13 }}>截止时间</span>
+                        <MetaFieldInput
+                          valueType="date"
+                          value={typeof coreDraft.dueDate === 'string' ? coreDraft.dueDate : undefined}
+                          onChange={(next) => { setCoreDraft((p) => ({ ...p, dueDate: next ?? null })); setCoreDirty((p) => ({ ...p, dueDate: true })); }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div data-testid="task-labels-editor" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <strong style={{ fontSize: 14 }}>任务标签</strong>
+                    <span data-testid="save-task-labels">
+                      <Button text="保存标签" variant="primary" loading={savingLabels} onClick={() => void handleSaveLabels()} />
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                    {activeLabelChoices.length === 0 ? (
+                      <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>暂无可用标签，可在下方快速新建或到设置页维护。</span>
+                    ) : activeLabelChoices.map((l) => (
+                      <Checkbox
+                        key={l.id}
+                        label={l.lifecycle === 'archived' ? `${l.name}（已归档）` : l.name}
+                        value={labelDraft.includes(l.id)}
+                        onChange={(checked) => setLabelDraft((prev) => checked ? [...new Set([...prev, l.id])] : prev.filter((x) => x !== l.id))}
+                      />
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Input ariaLabel="详情新标签名称" value={newLabelName} placeholder="新建标签名称…" onChange={setNewLabelName} />
+                    <Button text="新建并添加标签" onClick={() => void handleQuickCreateLabel()} />
+                  </div>
+                </div>
+
+                <TaskRelationsPanel key={`rel-${selected.id}`} taskId={selected.id} fetcher={fetcher} onTaskChanged={() => void reload()} onSelectTask={(id) => setSelectedId(id)} />
+                <TaskRunsPanel key={`runs-${selected.id}`} taskId={selected.id} fetcher={fetcher} refreshToken={runsRefresh} onTaskChanged={() => { setDetailReviewRefresh((n) => n + 1); void reload(); }} />
+                <TaskReviewPanel key={`review-${selected.id}-${detailReviewRefresh}`} taskId={selected.id} fetcher={fetcher} onTaskChanged={() => { setRunsRefresh((n) => n + 1); void reload(); }} />
+                <TaskCollaborationPanel key={`collab-${selected.id}`} taskId={selected.id} fetcher={fetcher} onTaskChanged={() => setRunsRefresh((n) => n + 1)} />
+              </div>
+            )}
+
+            <DataGrid key={savedQuery} columns={GRID_COLUMNS} dataSource={dataSource} locale="zh-CN" maxHeight={360} />
+          </div>
+</>
+        )}
         </div>
       </div>
     </ProI18nProvider>

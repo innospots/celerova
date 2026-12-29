@@ -37,6 +37,7 @@ export interface TaskTableRow {
   completed_at: string | null;
   created_at: string | null;
   archived_at: string | null;
+  parent_id: string | null;
 }
 
 export function openTaskDatabase(dbPath = ':memory:'): Database.Database {

@@ -88,14 +88,14 @@ describe('SQLite 版本化迁移', () => {
   it('新建库创建全部迁移版本与默认组织，重复执行迁移幂等', () => {
     const db = trackDb(openTaskDatabase(':memory:'));
     const versions = db.prepare('SELECT version FROM schema_migration ORDER BY version').all() as Array<{ version: number }>;
-    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 
     expect(getWorkspaceRole(db, 'u-demo-1', 'ws-default')).toBe('owner');
     expect(getProjectRole(db, 'proj-default', 'u-demo-1')).toBe('admin');
 
     runTaskMigrations(db);
     const again = db.prepare('SELECT COUNT(*) AS c FROM schema_migration').get() as { c: number };
-    expect(again.c).toBe(9);
+    expect(again.c).toBe(12);
   });
 
   it('v3 迁移：初始化演示登录 principal u-1、重建多值索引表主键并创建字段字典表', () => {

@@ -9,10 +9,14 @@ import {
 } from '@celerova/task-core';
 
 import {
+  AgentProfileNotFoundError,
+  BotTokenNotFoundError,
+  RunNotFoundError,
   CommentNotFoundError,
   LabelNotFoundError,
   NavigationEntryNotFoundError,
   NotificationNotFoundError,
+  RelationNotFoundError,
   ReviewNotFoundError,
   SavedQueryNotFoundError,
   FieldNotFoundError,
@@ -96,12 +100,13 @@ export function toApiRow(row: TaskTableRow, labelIds?: string[]): Record<string,
     updatedAt: row.updated_at,
     completedAt: row.completed_at,
     archivedAt: row.archived_at,
+    parentId: row.parent_id ?? null,
     ...(labelIds !== undefined ? { labelIds } : {}),
   };
 }
 
 export function toErrorResult(err: unknown): HandlerResult {
-  if (err instanceof TaskNotFoundError || err instanceof ProjectNotFoundError || err instanceof FieldNotFoundError || err instanceof MilestoneNotFoundError || err instanceof CommentNotFoundError || err instanceof NotificationNotFoundError || err instanceof LabelNotFoundError || err instanceof SavedQueryNotFoundError || err instanceof NavigationEntryNotFoundError || err instanceof ReviewNotFoundError) {
+  if (err instanceof TaskNotFoundError || err instanceof ProjectNotFoundError || err instanceof FieldNotFoundError || err instanceof MilestoneNotFoundError || err instanceof CommentNotFoundError || err instanceof NotificationNotFoundError || err instanceof LabelNotFoundError || err instanceof SavedQueryNotFoundError || err instanceof NavigationEntryNotFoundError || err instanceof ReviewNotFoundError || err instanceof RelationNotFoundError || err instanceof AgentProfileNotFoundError || err instanceof RunNotFoundError || err instanceof BotTokenNotFoundError) {
     return { status: 404, body: { error: 'not_found' } };
   }
   if (err instanceof VersionConflictError) return { status: 409, body: { error: 'version_conflict' } };

@@ -237,7 +237,7 @@ function findPathToCategory(scheme: StatusSchemeDefinition, fromStatusId: string
 
 function insertArtifactInternal(
   db: Database.Database,
-  input: { workspaceId: string; taskId: string; actorId: string; title?: string; summary?: string; links?: unknown; runId?: string | null },
+  input: { workspaceId: string; taskId: string; actorId: string; title?: string; summary?: string; links?: unknown; runId?: string | null; submittedByOverride?: string; nowIso?: string },
   row: TaskTableRow,
 ): ArtifactRecord {
   const title = input.title !== undefined && String(input.title).trim() ? String(input.title).trim() : row.title;
@@ -245,10 +245,14 @@ function insertArtifactInternal(
   const summary = input.summary === undefined ? '' : String(input.summary);
   const links = normalizeLinks(input.links);
   const runId = input.runId === undefined || input.runId === null ? null : String(input.runId);
+  if (runId !== null) {
+    const linkedRun = db.prepare('SELECT task_id FROM run WHERE id = ?').get(runId) as { task_id: string } | undefined;
+    if (!linkedRun || linkedRun.task_id !== input.taskId) throw new ValidationError('invalid_run_id');
+  }
 
   const maxRow = db.prepare('SELECT COALESCE(MAX(artifact_version), 0) AS m FROM artifact WHERE task_id = ?').get(input.taskId) as { m: number };
   const version = Number(maxRow.m) + 1;
-  const now = new Date().toISOString();
+  const now = input.nowIso ?? new Date().toISOString();
   const id = `art_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
   // 若存在旧 pending 审核单，重交新版本自动撤回旧待审（锁定旧版本，不能混审）
@@ -261,7 +265,7 @@ function insertArtifactInternal(
 
   db.prepare(
     'INSERT INTO artifact (id, workspace_id, task_id, artifact_version, title, summary, links_json, run_id, submitted_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-  ).run(id, input.workspaceId, input.taskId, version, title, summary, JSON.stringify(links), runId, input.actorId, now);
+  ).run(id, input.workspaceId, input.taskId, version, title, summary, JSON.stringify(links), runId, input.submittedByOverride ?? input.actorId, now);
 
   writeReviewActivity(db, {
     workspaceId: input.workspaceId, taskId: input.taskId, actorId: input.actorId,
@@ -274,7 +278,7 @@ function insertArtifactInternal(
 
 function submitReviewInternal(
   db: Database.Database,
-  input: { workspaceId: string; taskId: string; actorId: string; artifactId?: string; reviewerId?: string; criteria?: string; schemeForType: SchemeForType },
+  input: { workspaceId: string; taskId: string; actorId: string; artifactId?: string; reviewerId?: string; criteria?: string; schemeForType: SchemeForType; nowIso?: string },
   row: TaskTableRow,
   project: ProjectRecord,
 ): ReviewRecord {
@@ -300,7 +304,7 @@ function submitReviewInternal(
 
   const reviewerId = input.reviewerId ? input.reviewerId : null;
   const criteria = input.criteria === undefined ? '' : String(input.criteria);
-  const now = new Date().toISOString();
+  const now = input.nowIso ?? new Date().toISOString();
   const id = `rev_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
   try {
     db.prepare(
@@ -345,6 +349,7 @@ export function createArtifactVersion(
   input: {
     workspaceId: string; taskId: string; actorId: string; title?: string; summary?: string; links?: unknown; runId?: string | null;
     submitForReview?: boolean; reviewerId?: string; criteria?: string; schemeForType: SchemeForType;
+    submittedByOverride?: string; nowIso?: string;
   },
 ): { artifact: ArtifactRecord; review: ReviewRecord | null; row: TaskTableRow } {
   return db.transaction(() => {
@@ -484,6 +489,51 @@ export function decideReview(
         body: note || `交付版本 v${reviewRow.artifact_version}`,
         taskId: input.taskId, actorId: input.actorId, dedupeKey: `review-result:${reviewRow.id}`, nowIso: now,
       });
+    }
+
+    const linkedRunId = reviewRow.run_id ?? artifact.runId;
+    if (linkedRunId) {
+      const linkedRun = db.prepare('SELECT id, attempt, triggered_by FROM run WHERE id = ?').get(linkedRunId) as
+        | { id: string; attempt: number; triggered_by: string | null }
+        | undefined;
+      if (linkedRun) {
+        const reviewEventMessage = input.decision === 'approved'
+          ? `审核通过：交付 v${reviewRow.artifact_version} 已通过，任务已完成`
+          : input.decision === 'changes_requested'
+            ? `审核退回：交付 v${reviewRow.artifact_version} 需修改${note ? '：' + note : ''}`
+            : `送审已撤回：交付 v${reviewRow.artifact_version}`;
+        db.prepare(
+          `INSERT OR IGNORE INTO run_event (id, run_id, attempt, event_id, type, level, message, payload_json, is_stale, created_at)
+           VALUES (?, ?, ?, ?, 'review', ?, ?, ?, 0, ?)`,
+        ).run(
+          `rev_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
+          linkedRun.id,
+          linkedRun.attempt,
+          `review-result-${reviewRow.id}`,
+          input.decision === 'changes_requested' ? 'warning' : 'info',
+          reviewEventMessage,
+          JSON.stringify({ reviewId: reviewRow.id, decision: input.decision, artifactVersion: reviewRow.artifact_version }),
+          now,
+        );
+
+        if (input.decision !== 'withdrawn') {
+          let humanRecipient: string | null = null;
+          for (const candidate of [linkedRun.triggered_by, row.owner_id]) {
+            if (!candidate || candidate === input.actorId) continue;
+            const p = db.prepare("SELECT id FROM principal WHERE id = ? AND kind = 'user' AND status = 'active'").get(candidate) as { id: string } | undefined;
+            if (p) { humanRecipient = p.id; break; }
+          }
+          if (humanRecipient) {
+            emitNotification(db, {
+              workspaceId: input.workspaceId, recipientId: humanRecipient, kind: 'feedback',
+              title: input.decision === 'approved' ? `Bot 交付审核通过：${row.title}` : `Bot 交付被退回修改：${row.title}`,
+              body: note || `交付版本 v${reviewRow.artifact_version}`,
+              taskId: input.taskId, actorId: input.actorId,
+              dedupeKey: `review-result-run:${reviewRow.id}`, skipSelf: false, nowIso: now,
+            });
+          }
+        }
+      }
     }
 
     const freshReview = rowToReview(db.prepare('SELECT * FROM review WHERE id = ?').get(reviewRow.id) as ReviewRow);

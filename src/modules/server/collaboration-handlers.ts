@@ -9,6 +9,7 @@ import {
   listWatchers,
   setWatcher,
 } from '../store/collaboration-store';
+import { resumeWaitingInputRunForFeedback } from '../store/run-store';
 import { DEFAULT_WORKSPACE_ID } from '../store/migrations';
 import { getPrincipalStatus, getWorkspaceRole } from '../store/organization-store';
 import type { TaskDatabase } from '../store/sqlite-store';
@@ -72,7 +73,16 @@ export function createCollaborationHandlers(deps: {
         parentCommentId: body.parentCommentId as string | null | undefined,
         mentions: mentionsOf(body),
       });
-      return { status: 201, body: { comment } };
+      let wokenRunId: string | null = null;
+      try {
+        const wake = resumeWaitingInputRunForFeedback(db, {
+          taskId, actorId, commentId: comment.id,
+        });
+        if (wake.woken) wokenRunId = wake.runId ?? null;
+      } catch {
+        wokenRunId = null;
+      }
+      return { status: 201, body: { comment, wokenRunId } };
     } catch (err) {
       return toErrorResult(err);
     }

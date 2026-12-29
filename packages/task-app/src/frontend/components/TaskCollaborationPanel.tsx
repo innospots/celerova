@@ -62,7 +62,7 @@ async function parseJson(res: Response): Promise<Record<string, unknown>> {
   return body;
 }
 
-export function TaskCollaborationPanel(props: { taskId: string; fetcher?: FieldsFetcher }) {
+export function TaskCollaborationPanel(props: { taskId: string; fetcher?: FieldsFetcher; onTaskChanged?: () => void }) {
   const { taskId } = props;
   const fetcher = props.fetcher ?? defaultFetcher;
 
@@ -137,20 +137,21 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
   const submitNewComment = () =>
     runAction(async () => {
       if (!draft.trim()) throw new Error('评论内容不能为空');
-      await parseJson(await fetcher(`/api/v1/tasks/${encodeURIComponent(taskId)}/comments`, {
+      const created = await parseJson(await fetcher(`/api/v1/tasks/${encodeURIComponent(taskId)}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body: draft }),
       }));
       setDraft('');
       await loadComments();
+      if (created.wokenRunId) props.onTaskChanged?.();
       await loadWatchers();
     }, '评论已发表');
 
   const submitReply = (parentId: string) =>
     runAction(async () => {
       if (!replyDraft.trim()) throw new Error('回复内容不能为空');
-      await parseJson(await fetcher(`/api/v1/tasks/${encodeURIComponent(taskId)}/comments`, {
+      const replied = await parseJson(await fetcher(`/api/v1/tasks/${encodeURIComponent(taskId)}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body: replyDraft, parentCommentId: parentId }),
@@ -158,6 +159,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
       setReplyDraft('');
       setReplyForId(null);
       await loadComments();
+      if (replied.wokenRunId) props.onTaskChanged?.();
     }, '回复已发表');
 
   const submitEdit = (c: CommentItem) =>
@@ -234,6 +236,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
         <>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: 'var(--muted-foreground)' }}>
             <strong style={{ color: 'var(--foreground)' }}>{c.authorName}</strong>
+            {c.kind === 'bot' && <Badge text="Bot 摘要" variant="secondary" />}
             <span>{formatShortTime(c.createdAt)}</span>
             {c.editedAt && <Badge text="已编辑" variant="outline" />}
             {c.mentionPrincipalIds.map((mid) => (
@@ -245,17 +248,21 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
             {!isReply && (
               <Button text="回复" size="small" onClick={() => { setReplyForId(replyForId === c.id ? null : c.id); setReplyDraft(''); }} />
             )}
-            <Button
-              text="编辑"
-              size="small"
-              onClick={() => {
-                if (editingId === c.id) { setEditingId(null); return; }
-                setEditingId(c.id);
-                setEditDraft(c.body);
-              }}
-            />
-            <Button text="删除" size="small" danger onClick={() => void handleDelete(c)} />
-            <Button text="历史" size="small" onClick={() => void toggleHistory(c)} />
+            {c.kind !== 'bot' && (
+              <>
+                <Button
+                  text="编辑"
+                  size="small"
+                  onClick={() => {
+                    if (editingId === c.id) { setEditingId(null); return; }
+                    setEditingId(c.id);
+                    setEditDraft(c.body);
+                  }}
+                />
+                <Button text="删除" size="small" danger onClick={() => void handleDelete(c)} />
+                <Button text="历史" size="small" onClick={() => void toggleHistory(c)} />
+              </>
+            )}
           </div>
           {editingId === c.id && (
             <div style={{ display: 'grid', gap: 6 }}>

@@ -12,9 +12,15 @@ import {
   getNavigationHandlersForActor,
   getNotificationHandlersForActor,
   getProjectHandlersForActor,
+  getRelationHandlersForActor,
   getReviewHandlersForActor,
   getSavedQueryHandlersForActor,
-  getTaskHandlersForActor,
+    getTaskHandlersForActor,
+  getAgentProfileHandlersForActor,
+  getRunHandlersForActor,
+  getBotTokenHandlersForActor,
+  getCapabilitiesHandlersForActor,
+  getWorkspacePlanHandlersForActor,
 } from "../../../../src/modules/server/default-handlers";
 import { resolveRequestActorId } from "../../../../src/modules/server/session-actor";
 
@@ -23,7 +29,7 @@ function resolveSharedDbPath(): string {
   return path.resolve(process.cwd(), "../../.data/tasks.sqlite");
 }
 
-function syncDbPath() {
+export function syncDbPath() {
   process.env.TASK_DB_PATH = resolveSharedDbPath();
 }
 
@@ -56,5 +62,11 @@ export function getShellHandlersForRequest(request: Request) {
     savedQuery: getSavedQueryHandlersForActor(resolved.actorId),
     navigation: getNavigationHandlersForActor(resolved.actorId),
     review: getReviewHandlersForActor(resolved.actorId),
+    relation: getRelationHandlersForActor(resolved.actorId),
+    agentProfile: getAgentProfileHandlersForActor(resolved.actorId),
+    run: getRunHandlersForActor(resolved.actorId),
+    botToken: getBotTokenHandlersForActor(resolved.actorId),
+    capabilities: getCapabilitiesHandlersForActor(resolved.actorId),
+    workspacePlan: getWorkspacePlanHandlersForActor(resolved.actorId),
   };
 }

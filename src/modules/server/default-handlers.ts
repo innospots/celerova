@@ -15,6 +15,12 @@ import { createLabelHandlers } from './label-handlers';
 import { createSavedQueryHandlers } from './saved-query-handlers';
 import { createNavigationHandlers } from './navigation-handlers';
 import { createReviewHandlers } from './review-handlers';
+import { createRelationHandlers } from './relation-handlers';
+import { createAgentProfileHandlers } from './agent-profile-handlers';
+import { createRunHandlers } from './run-handlers';
+import { createBotTokenHandlers } from './bot-token-handlers';
+import { createCapabilitiesHandlers } from './capabilities-handlers';
+import { createWorkspacePlanHandlers } from './workspace-plan-handlers';
 
 type TaskHandlers = ReturnType<typeof createTaskHandlers>;
 type ProjectHandlers = ReturnType<typeof createProjectHandlers>;
@@ -183,6 +189,48 @@ export function getNavigationHandlersForActor(actorId: string): ReturnType<typeo
 
 export function getReviewHandlersForActor(actorId: string): ReturnType<typeof createReviewHandlers> {
   return createReviewHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getRelationHandlersForActor(actorId: string): ReturnType<typeof createRelationHandlers> {
+  return createRelationHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getAgentProfileHandlersForActor(actorId: string): ReturnType<typeof createAgentProfileHandlers> {
+  return createAgentProfileHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getRunHandlersForActor(actorId: string): ReturnType<typeof createRunHandlers> {
+  return createRunHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getBotTokenHandlersForActor(actorId: string): ReturnType<typeof createBotTokenHandlers> {
+  return createBotTokenHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getCapabilitiesHandlersForActor(actorId: string): ReturnType<typeof createCapabilitiesHandlers> {
+  return createCapabilitiesHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getWorkspacePlanHandlersForActor(actorId: string): ReturnType<typeof createWorkspacePlanHandlers> {
+  return createWorkspacePlanHandlers({
     db: getDefaultTaskDatabase(),
     actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
   });

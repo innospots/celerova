@@ -1,0 +1,296 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { WorkspaceWorkbench } from '../src/frontend/components/WorkspaceWorkbench';
+
+beforeAll(() => {
+  (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+afterEach(cleanup);
+
+interface MockTask {
+  id: string;
+  title: string;
+  projectId: string;
+  statusId: string;
+  statusCategory: string;
+  priority: string;
+  assigneeId: string | null;
+  version: number;
+  updatedAt?: string;
+  dueDate?: string | null;
+}
+
+async function chooseOption(trigger: HTMLElement, optionText: string) {
+  fireEvent.click(trigger);
+  await waitFor(() => {
+    const opts = Array.from(document.querySelectorAll('[role="option"]'));
+    expect(opts.some((o) => o.textContent?.trim() === optionText)).toBe(true);
+  });
+  const opt = Array.from(document.querySelectorAll('[role="option"]')).find(
+    (o) => o.textContent?.trim() === optionText,
+  ) as HTMLElement;
+  fireEvent.pointerDown(opt, { button: 0, pointerType: 'mouse' });
+  fireEvent.pointerUp(opt, { button: 0, pointerType: 'mouse' });
+  fireEvent.click(opt, { button: 0 });
+}
+
+function tableRowIds(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll('tbody tr[data-row]')).map((tr) => tr.getAttribute('data-row')!);
+}
+
+function visibleTaskTitles(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll('tbody tr[data-row]')).map((tr) => tr.textContent ?? '');
+}
+
+function findRow(container: HTMLElement, text: string): HTMLElement {
+  const row = Array.from(container.querySelectorAll('tbody tr[data-row]')).find((tr) =>
+    (tr.textContent ?? '').includes(text),
+  );
+  if (!row) throw new Error(`Row not found for text: ${text}`);
+  return row as HTMLElement;
+}
+
+function makeWorkspaceFetcher() {
+  const projects = [
+    { id: 'proj-default', name: '默认工作区项目' },
+    { id: 'proj-alpha', name: 'Alpha 发布' },
+    { id: 'proj-beta', name: 'Beta 运营' },
+  ];
+  const members = [
+    { id: 'u-1', name: '演示管理员' },
+    { id: 'u-2', name: '测试 Bot' },
+    { id: 'u-3', name: '陈工' },
+  ];
+  const tasks: MockTask[] = [
+    { id: 't-a1', title: '测试报告', projectId: 'proj-alpha', statusId: 'active', statusCategory: 'active', priority: 'normal', assigneeId: 'u-2', version: 1 },
+    { id: 't-a2', title: '版本发布', projectId: 'proj-alpha', statusId: 'review', statusCategory: 'review', priority: 'high', assigneeId: 'u-3', version: 2 },
+    { id: 't-a3', title: '文档整理', projectId: 'proj-alpha', statusId: 'blocked', statusCategory: 'blocked', priority: 'normal', assigneeId: null, version: 1 },
+    { id: 't-b1', title: 'Beta 渠道调研', projectId: 'proj-beta', statusId: 'todo', statusCategory: 'todo', priority: 'low', assigneeId: 'u-1', version: 1 },
+  ];
+  let seq = 100;
+  const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
+
+  const fetcher = vi.fn(async (url: string, init?: RequestInit): Promise<Response> => {
+    const method = init?.method ?? 'GET';
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
+    calls.push({ url, method, body });
+
+    if (method === 'GET' && url === '/api/v1/projects') {
+      return { ok: true, status: 200, json: async () => ({ projects }) } as Response;
+    }
+    if (method === 'GET' && url === '/api/v1/members') {
+      return { ok: true, status: 200, json: async () => ({ members }) } as Response;
+    }
+    if (method === 'GET' && url === '/api/v1/milestones') {
+      return { ok: true, status: 200, json: async () => ({ milestones: [{ id: 'ms-1', name: 'Alpha M1' }] }) } as Response;
+    }
+    if (method === 'GET' && url.startsWith('/api/v1/tasks')) {
+      return { ok: true, status: 200, json: async () => ({ rows: tasks.map((t) => ({ ...t })), rowCount: tasks.length }) } as Response;
+    }
+    if (method === 'POST' && url === '/api/v1/tasks') {
+      const t: MockTask = {
+        id: `new-${seq++}`, title: String(body?.title ?? ''), projectId: String(body?.projectId ?? 'proj-default'),
+        statusId: 'todo', statusCategory: 'todo', priority: 'normal', assigneeId: null, version: 1,
+      };
+      tasks.push(t);
+      return { ok: true, status: 201, json: async () => ({ task: { ...t } }) } as Response;
+    }
+    const patchMatch = url.match(/^\/api\/v1\/tasks\/([^/]+)$/);
+    if (patchMatch && method === 'PATCH') {
+      const t = tasks.find((x) => x.id === patchMatch[1])!;
+      if (body?.title !== undefined) t.title = String(body.title);
+      if (body?.assigneeId !== undefined) t.assigneeId = body.assigneeId as string | null;
+      t.version += 1;
+      return { ok: true, status: 200, json: async () => ({ task: { ...t } }) } as Response;
+    }
+    if (patchMatch && method === 'DELETE') {
+      const idx = tasks.findIndex((x) => x.id === patchMatch[1]);
+      if (idx >= 0) tasks.splice(idx, 1);
+      return { ok: true, status: 200, json: async () => ({ ok: true }) } as Response;
+    }
+    if (method === 'POST' && url === '/api/tasks/commands') {
+      const t = tasks.find((x) => x.id === body?.itemId)!;
+      if (body?.targetColumnKey === 'done') {
+        return { ok: false, status: 422, json: async () => ({ error: 'guard_rejected', reason: 'review_required' }) } as Response;
+      }
+      t.statusCategory = String(body?.targetColumnKey);
+      t.statusId = t.statusCategory;
+      t.version += 1;
+      return { ok: true, status: 200, json: async () => ({ ok: true, task: { ...t } }) } as Response;
+    }
+    if (method === 'POST' && url === '/api/v1/workspace/plan-preview') {
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          reply: '已生成 3 项计划预览，确认后才写入任务，不会覆盖中间工作区。',
+          plan: {
+            title: '任务计划预览',
+            summary: '需求 → 开发 → 测试',
+            items: [
+              { title: '需求范围与发布目标确认', estimateDays: 2, dependsOn: null },
+              { title: '开发联调与构建验证', estimateDays: 3, dependsOn: 0 },
+              { title: '测试验收与发布上线', estimateDays: 2, dependsOn: 1 },
+            ],
+          },
+          scope: { projectId: body?.projectId ?? null, projectName: 'Alpha 发布', defaultProjectId: body?.projectId ?? 'proj-default' },
+          actorId: 'u-1',
+        }),
+      } as Response;
+    }
+    throw new Error(`Unexpected ${method} ${url}`);
+  });
+  return { fetcher, calls, tasks };
+}
+
+describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控件）', () => {
+  it('使用 Pactor Pro DataTable 渲染任务列表，无 workspace-sidenav，切换项目范围并快捷新建继承当前项目', async () => {
+    const mock = makeWorkspaceFetcher();
+    const { container } = render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+
+    await waitFor(() => expect(container.querySelectorAll('tbody tr[data-row]').length).toBeGreaterThan(0));
+    expect(screen.queryByTestId('workspace-sidenav')).toBeNull();
+    const table = container.querySelector('table.pactor-agent-table__grid');
+    expect(table).toBeTruthy();
+
+    const main = screen.getByTestId('workspace-main');
+    expect(within(main).getByText('今日工作 / 我的任务 / 待审核')).toBeTruthy();
+    expect(screen.getByPlaceholderText('搜索 / 快捷命令')).toBeTruthy();
+    expect(screen.getByText('AI 对话 · 当前空间')).toBeTruthy();
+    expect(screen.getByText('项目进度 / 风险摘要')).toBeTruthy();
+    expect(visibleTaskTitles(container).some((t) => t.includes('Beta 渠道调研'))).toBe(true);
+
+    await chooseOption(screen.getByLabelText('项目范围'), 'Alpha 发布');
+    await waitFor(() => expect(visibleTaskTitles(container).some((t) => t.includes('Beta 渠道调研'))).toBe(false));
+    expect(screen.getByText('AI 对话 · Alpha 发布')).toBeTruthy();
+
+    const quickInput = screen.getByLabelText('快捷新建任务标题');
+    fireEvent.change(quickInput, { target: { value: '冒烟脚本检查' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建' }));
+
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'POST' && c.url === '/api/v1/tasks')).toBe(true));
+    const createCall = mock.calls.find((c) => c.method === 'POST' && c.url === '/api/v1/tasks')!;
+    expect(createCall.body).toMatchObject({ title: '冒烟脚本检查', projectId: 'proj-alpha' });
+    await waitFor(() => expect(visibleTaskTitles(container).some((t) => t.includes('冒烟脚本检查'))).toBe(true));
+    expect(visibleTaskTitles(container).some((t) => t.includes('Beta 渠道调研'))).toBe(false);
+  });
+
+  it('DataTable 行内编辑标题/负责人/状态并写回接口；状态守卫拒绝时提示并回滚显示', async () => {
+    const mock = makeWorkspaceFetcher();
+    const { container } = render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '编辑 测试报告' })).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑 测试报告' }));
+    const editingRow = container.querySelector('tr[data-editing="true"]') as HTMLElement;
+    expect(editingRow).toBeTruthy();
+    const titleInput = editingRow.querySelector('input[aria-label="任务标题"]') as HTMLInputElement;
+    const ownerInput = editingRow.querySelector('input[aria-label="负责人"]') as HTMLInputElement;
+    const statusInput = Array.from(editingRow.querySelectorAll('input')).find((i) => (i.getAttribute('aria-label') ?? '').startsWith('状态'))!;
+    fireEvent.change(titleInput, { target: { value: '测试报告（已修订）' } });
+    fireEvent.change(ownerInput, { target: { value: '陈工' } });
+    fireEvent.change(statusInput, { target: { value: '待处理' } });
+    fireEvent.click(within(editingRow).getByRole('button', { name: /^保存/ }));
+
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'PATCH' && c.url.endsWith('/t-a1'))).toBe(true));
+    const patchCall = mock.calls.find((c) => c.method === 'PATCH' && c.url.endsWith('/t-a1'))!;
+    expect(patchCall.body).toMatchObject({ expectedVersion: 1, title: '测试报告（已修订）', assigneeId: 'u-3' });
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'POST' && c.url === '/api/tasks/commands' && c.body?.targetColumnKey === 'todo')).toBe(true));
+    await waitFor(() => expect(findRow(container, '测试报告（已修订）').textContent).toContain('待处理'));
+
+    // 触发守卫拒绝（422 review_required）
+    fireEvent.click(screen.getByRole('button', { name: '编辑 测试报告（已修订）' }));
+    const editingRow2 = container.querySelector('tr[data-editing="true"]') as HTMLElement;
+    const statusInput2 = Array.from(editingRow2.querySelectorAll('input')).find((i) => (i.getAttribute('aria-label') ?? '').startsWith('状态'))!;
+    fireEvent.change(statusInput2, { target: { value: '已完成' } });
+    fireEvent.click(within(editingRow2).getByRole('button', { name: /^保存/ }));
+
+    await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toContain('review_required'));
+    await waitFor(() => expect(findRow(container, '测试报告（已修订）').textContent).toContain('待处理'));
+    expect(findRow(container, '测试报告（已修订）').textContent).not.toContain('已完成');
+  });
+
+  it('DataTable 添加行与删除行同步到后端', async () => {
+    const mock = makeWorkspaceFetcher();
+    const { container } = render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: '添加行' })).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: '添加行' }));
+    const addRow = container.querySelector('tr[data-editing="true"]') as HTMLElement;
+    fireEvent.change(addRow.querySelector('input[aria-label="任务标题"]')!, { target: { value: '表格新增任务' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存新行' }));
+
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'POST' && c.url === '/api/v1/tasks' && c.body?.title === '表格新增任务')).toBe(true));
+    await waitFor(() => expect(visibleTaskTitles(container).some((t) => t.includes('表格新增任务'))).toBe(true));
+
+    fireEvent.click(screen.getByRole('button', { name: '删除 文档整理' }));
+    const confirmBtn = screen.getByRole('button', { name: '删除' });
+    fireEvent.click(confirmBtn);
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.includes('t-a3'))).toBe(true));
+    await waitFor(() => expect(visibleTaskTitles(container).some((t) => t.includes('文档整理'))).toBe(false));
+  });
+
+  it('右侧使用 Pactor Chat 组件，AI 对话绑定当前范围、输出不覆盖主工作区、编辑预览后确认追加到当前项目', async () => {
+    const mock = makeWorkspaceFetcher();
+    const { container } = render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    await waitFor(() => expect(findRow(container, '测试报告')).toBeTruthy());
+
+    await chooseOption(screen.getByLabelText('项目范围'), 'Alpha 发布');
+    await waitFor(() => expect(visibleTaskTitles(container).some((t) => t.includes('Beta 渠道调研'))).toBe(false));
+
+    const beforeRows = tableRowIds(container).sort();
+    expect(beforeRows).toHaveLength(3);
+
+    const chatBox = screen.getByTestId('workspace-ai-chat');
+    expect(chatBox.querySelector('.pactor-chat-view')).toBeTruthy();
+    expect(within(chatBox).getByText('AI 对话 · Alpha 发布')).toBeTruthy();
+
+    const composer = within(chatBox).getByPlaceholderText(/输入消息/) as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: '创建发布计划' } });
+    fireEvent.keyDown(composer, { key: 'Enter', code: 'Enter', charCode: 13, which: 13 });
+
+    await waitFor(() => expect(within(chatBox).getByText('需求 → 开发 → 测试')).toBeTruthy(), { timeout: 5000 });
+    expect(mock.calls.find((c) => c.url === '/api/v1/workspace/plan-preview')?.body).toMatchObject({ message: '创建发布计划', projectId: 'proj-alpha' });
+    expect(within(chatBox).getByText('创建发布计划')).toBeTruthy();
+
+    expect(tableRowIds(container).sort()).toEqual(beforeRows);
+
+    fireEvent.click(within(chatBox).getByRole('button', { name: '编辑' }));
+    fireEvent.change(within(chatBox).getByLabelText('预览标题-0'), { target: { value: '定制发布范围确认' } });
+    fireEvent.click(within(chatBox).getByRole('button', { name: '确认' }));
+
+    await waitFor(() => expect(within(chatBox).getByText('已创建')).toBeTruthy());
+    const createCalls = mock.calls.filter((c) => c.method === 'POST' && c.url === '/api/v1/tasks');
+    expect(createCalls).toHaveLength(3);
+    expect(createCalls[0]?.body).toMatchObject({ title: '定制发布范围确认', projectId: 'proj-alpha' });
+    expect(createCalls.every((c) => c.body?.projectId === 'proj-alpha')).toBe(true);
+
+    await waitFor(() => expect(container.querySelectorAll('tbody tr[data-row]').length).toBeGreaterThanOrEqual(6));
+    expect(within(chatBox).getByText('定制发布范围确认')).toBeTruthy();
+  });
+
+  it('全部工作空间范围生成的计划卡标明实际默认项目，确认后写入该项目', async () => {
+    const mock = makeWorkspaceFetcher();
+    render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    await waitFor(() => expect(screen.getByText('AI 对话 · 当前空间')).toBeTruthy());
+
+    const chatBox = screen.getByTestId('workspace-ai-chat');
+    const composer = within(chatBox).getByPlaceholderText(/输入消息/) as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: '整理发布计划' } });
+    fireEvent.keyDown(composer, { key: 'Enter', code: 'Enter', charCode: 13, which: 13 });
+
+    await within(chatBox).findByTestId('workspace-plan-preview', undefined, { timeout: 5000 });
+    expect(within(chatBox).getByText('创建到项目：默认工作区项目')).toBeTruthy();
+
+    fireEvent.click(within(chatBox).getByRole('button', { name: '确认' }));
+    await waitFor(() => expect(within(chatBox).getByText('已创建')).toBeTruthy());
+    const createCalls = mock.calls.filter((c) => c.method === 'POST' && c.url === '/api/v1/tasks');
+    expect(createCalls).toHaveLength(3);
+    expect(createCalls.every((c) => c.body?.projectId === 'proj-default')).toBe(true);
+  });
+});

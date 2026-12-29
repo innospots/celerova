@@ -13,9 +13,9 @@ interface Item {
 
 interface Call { url: string; method: string; body?: Record<string, unknown> }
 
-function makePanelFetcher() {
+function makePanelFetcher(opts?: { seedComments?: Item[]; wakeOnBody?: string }) {
   const calls: Call[] = [];
-  let top: Item[] = [];
+  let top: Item[] = opts?.seedComments ? [...opts.seedComments] : [];
   let watching = false;
   const watchers: Array<{ principalId: string; name: string; events: string[] }> = [];
 
@@ -52,7 +52,8 @@ function makePanelFetcher() {
         editedAt: null, deleted: false, version: 1, replies: [],
       };
       top.push(item);
-      return { ok: true, status: 201, json: async () => ({ comment: item }) } as Response;
+      const wokenRunId = opts?.wakeOnBody && item.body.includes(opts.wakeOnBody) ? 'run-waiting-1' : null;
+      return { ok: true, status: 201, json: async () => ({ comment: item, wokenRunId }) } as Response;
     }
     if (url.includes('/comments/') && url.endsWith('/history') && method === 'GET') {
       const cid = url.split('/').slice(-2)[0]!;
@@ -157,5 +158,31 @@ describe('TaskCollaborationPanel 评论/关注/活动面板', () => {
     fireEvent.click(within(screen.getByTestId('collab-tabs')).getByText('活动记录'));
     await waitFor(() => expect(screen.getByTestId('activity-list').textContent).toContain('***'));
     expect(screen.getByTestId('activity-list').textContent).toContain('更新任务');
+  });
+
+  it('Bot 摘要评论展示标记且不提供编辑删除历史；人类回复唤醒时触发 onTaskChanged', async () => {
+    const botComment: Item = {
+      id: 'cm-bot-1', taskId: 't-1', parentCommentId: null, body: '[Bot 等待反馈] 方案 Bot：需要确认环境',
+      kind: 'bot', createdBy: 'bot-1', authorName: '方案 Bot', mentionPrincipalIds: [],
+      createdAt: '2026-12-29T01:00:00Z', updatedAt: '2026-12-29T01:00:00Z', editedAt: null, deleted: false, version: 1, replies: [],
+    };
+    const { fetcher } = makePanelFetcher({ seedComments: [botComment], wakeOnBody: '预发环境' });
+    const onTaskChanged = vi.fn();
+    const { container } = render(<TaskCollaborationPanel taskId="t-1" fetcher={fetcher} onTaskChanged={onTaskChanged} />);
+
+    await waitFor(() => expect(screen.getByText('Bot 摘要')).toBeTruthy());
+    const botCard = container.querySelector('[data-comment-id="cm-bot-1"]') as HTMLElement;
+    expect(within(botCard).getByText('[Bot 等待反馈] 方案 Bot：需要确认环境')).toBeTruthy();
+    expect(within(botCard).queryByRole('button', { name: '编辑' })).toBeNull();
+    expect(within(botCard).queryByRole('button', { name: '删除' })).toBeNull();
+    expect(within(botCard).queryByRole('button', { name: '历史' })).toBeNull();
+
+    // 对 Bot 摘要直接点回复并回复唤醒内容
+    fireEvent.click(within(botCard).getByRole('button', { name: '回复' }));
+    const replyInput = within(botCard).getByPlaceholderText(/回复/);
+    fireEvent.change(replyInput, { target: { value: '预发环境已就绪，继续吧' } });
+    fireEvent.click(within(botCard).getByRole('button', { name: '发表回复' }));
+
+    await waitFor(() => expect(onTaskChanged).toHaveBeenCalled());
   });
 });
