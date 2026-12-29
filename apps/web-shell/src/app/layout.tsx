@@ -16,8 +16,8 @@ import "@pactor-pro/blocks/tokens.css";
 import "@pactor-pro/blocks/styles.css";
 
 export const metadata: Metadata = {
-  title: "InnoSpots Web Shell",
-  description: "统一 Pactor 模块化 Web 入口",
+  title: "Celerova",
+  description: "Celerova AI Agent 任务协作平台",
 };
 
 /** 外观设置与「外观设置」页 / 模块 API 同源；缺省走宿主基础样式 */

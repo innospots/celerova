@@ -2,7 +2,16 @@ import { randomUUID } from 'node:crypto';
 import Database from 'better-sqlite3';
 
 import { canTransition, type StatusSchemeDefinition } from '@celerova/task-core';
+import {
+  GuardRejectedError,
+  TaskNotFoundError,
+  VersionConflictError,
+} from './errors';
+import { runTaskMigrations } from './migrations';
+import { refreshAutoMilestonesAfterTaskChange } from './milestone-store';
+import { emitTaskStatusNotifications } from './notification-store';
 
+export { GuardRejectedError, TaskNotFoundError, VersionConflictError } from './errors';
 export type TaskDatabase = Database.Database;
 
 export interface TaskTableRow {
@@ -17,103 +26,99 @@ export interface TaskTableRow {
   version: number;
   data_json: string;
   updated_at: string;
+  workspace_id: string;
+  project_id: string;
+  type_id: string;
+  code: string | null;
+  description: string;
+  created_by: string | null;
+  owner_id: string | null;
+  start_day: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+  archived_at: string | null;
 }
-
-export class TaskNotFoundError extends Error {
-  constructor(id: string) {
-    super(`Task not found: ${id}`);
-    this.name = 'TaskNotFoundError';
-  }
-}
-
-export class VersionConflictError extends Error {
-  constructor(id: string) {
-    super(`Version conflict for task: ${id}`);
-    this.name = 'VersionConflictError';
-  }
-}
-
-export class GuardRejectedError extends Error {
-  readonly reason: string;
-  constructor(reason: string) {
-    super(`Transition guard rejected: ${reason}`);
-    this.name = 'GuardRejectedError';
-    this.reason = reason;
-  }
-}
-
-const SCHEMA_SQL = `
-CREATE TABLE IF NOT EXISTS task (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  status_id TEXT NOT NULL,
-  status_category TEXT NOT NULL,
-  priority TEXT NOT NULL DEFAULT 'normal',
-  estimate REAL,
-  assignee_id TEXT,
-  due_day TEXT,
-  version INTEGER NOT NULL DEFAULT 1,
-  data_json TEXT NOT NULL DEFAULT '{}',
-  updated_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_task_status_id ON task(status_id);
-CREATE INDEX IF NOT EXISTS idx_task_status_category ON task(status_category);
-CREATE INDEX IF NOT EXISTS idx_task_priority ON task(priority);
-
-CREATE TABLE IF NOT EXISTS task_field_value_index (
-  task_id TEXT NOT NULL,
-  field_id TEXT NOT NULL,
-  value_text TEXT,
-  value_num REAL,
-  PRIMARY KEY (task_id, field_id)
-);
-CREATE INDEX IF NOT EXISTS idx_task_field_text ON task_field_value_index(field_id, value_text);
-CREATE INDEX IF NOT EXISTS idx_task_field_num ON task_field_value_index(field_id, value_num);
-
-CREATE TABLE IF NOT EXISTS activity (
-  id TEXT PRIMARY KEY,
-  task_id TEXT NOT NULL,
-  kind TEXT NOT NULL,
-  payload_json TEXT NOT NULL,
-  created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_activity_task ON activity(task_id);
-
-CREATE TABLE IF NOT EXISTS outbox (
-  id TEXT PRIMARY KEY,
-  topic TEXT NOT NULL,
-  payload_json TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  published_at TEXT
-);
-`;
 
 export function openTaskDatabase(dbPath = ':memory:'): Database.Database {
   const db = new Database(dbPath);
   if (dbPath !== ':memory:') db.pragma('journal_mode = WAL');
-  db.exec(SCHEMA_SQL);
+  runTaskMigrations(db);
   return db;
 }
 
-export function seedTaskRow(
+export interface SeedTaskInput {
+  id: string;
+  title: string;
+  statusId: string;
+  statusCategory: string;
+  priority?: string;
+  estimate?: number;
+  assigneeId?: string;
+  dueDay?: string;
+  data?: Record<string, unknown>;
+  fieldIndex?: Record<string, unknown>;
+  workspaceId?: string;
+  projectId?: string;
+  typeId?: string;
+  code?: string;
+  description?: string;
+  createdBy?: string;
+  ownerId?: string;
+  startDay?: string;
+  completedAt?: string;
+  createdAt?: string;
+}
+
+export function upsertFieldIndexValues(
   db: Database.Database,
-  row: {
-    id: string;
-    title: string;
-    statusId: string;
-    statusCategory: string;
-    priority?: string;
-    estimate?: number;
-    assigneeId?: string;
-    dueDay?: string;
-    data?: Record<string, unknown>;
-    fieldIndex?: Record<string, unknown>;
-  },
+  taskId: string,
+  values: Record<string, unknown>,
 ): void {
-  const now = new Date().toISOString();
+  const deleteIdx = db.prepare('DELETE FROM task_field_value_index WHERE task_id = ? AND field_id = ?');
+  const insertIdx = db.prepare(
+    'INSERT INTO task_field_value_index (task_id, field_id, value_key, value_text, value_num) VALUES (?, ?, ?, ?, ?) ON CONFLICT(task_id, field_id, value_key) DO UPDATE SET value_text=excluded.value_text, value_num=excluded.value_num',
+  );
+  const writeOne = (fieldId: string, item: unknown, valueKey: string) => {
+    if (item === null || item === undefined) return;
+    if (typeof item === 'number') {
+      if (Number.isFinite(item)) insertIdx.run(taskId, fieldId, valueKey, null, item);
+      return;
+    }
+    if (typeof item === 'boolean') {
+      insertIdx.run(taskId, fieldId, valueKey, item ? 'true' : 'false', item ? 1 : 0);
+      return;
+    }
+    if (typeof item === 'string') {
+      insertIdx.run(taskId, fieldId, valueKey, item, null);
+    }
+  };
+  for (const [fieldId, value] of Object.entries(values)) {
+    deleteIdx.run(taskId, fieldId);
+    if (Array.isArray(value)) {
+      const seen = new Set<string>();
+      for (const item of value) {
+        const key = String(item);
+        if (item === null || item === undefined || seen.has(key)) continue;
+        seen.add(key);
+        writeOne(fieldId, item, key);
+      }
+    } else {
+      writeOne(fieldId, value, '');
+    }
+  }
+}
+
+export function seedTaskRow(db: Database.Database, row: SeedTaskInput): void {
+  const now = row.createdAt ?? new Date().toISOString();
+  const ownerId = row.ownerId !== undefined
+    ? row.ownerId
+    : typeof row.data?.ownerId === 'string'
+      ? row.data.ownerId
+      : row.assigneeId ?? null;
+  const startDay = row.startDay ?? (typeof row.data?.startDate === 'string' ? row.data.startDate : null);
   const run = db.transaction(() => {
     db.prepare(
-      'INSERT INTO task (id, title, status_id, status_category, priority, estimate, assignee_id, due_day, version, data_json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)',
+      'INSERT INTO task (id, title, status_id, status_category, priority, estimate, assignee_id, due_day, version, data_json, updated_at, workspace_id, project_id, type_id, code, description, created_by, owner_id, start_day, completed_at, created_at, archived_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).run(
       row.id,
       row.title,
@@ -125,13 +130,19 @@ export function seedTaskRow(
       row.dueDay ?? null,
       JSON.stringify(row.data ?? {}),
       now,
+      row.workspaceId ?? 'ws-default',
+      row.projectId ?? 'proj-default',
+      row.typeId ?? 'Task',
+      row.code ?? row.id,
+      row.description ?? '',
+      row.createdBy ?? 'u-demo-1',
+      ownerId,
+      startDay,
+      row.completedAt ?? null,
+      now,
+      null,
     );
-    const upsertIdx = db.prepare(
-      'INSERT INTO task_field_value_index (task_id, field_id, value_text, value_num) VALUES (?, ?, ?, ?) ON CONFLICT(task_id, field_id) DO UPDATE SET value_text=excluded.value_text, value_num=excluded.value_num',
-    );
-    for (const [fieldId, value] of Object.entries(row.fieldIndex ?? {})) {
-      upsertIdx.run(row.id, fieldId, typeof value === 'number' ? null : value === null || value === undefined ? null : String(value), typeof value === 'number' ? value : null);
-    }
+    upsertFieldIndexValues(db, row.id, row.fieldIndex ?? {});
   });
   run();
 }
@@ -145,8 +156,9 @@ export interface TransitionTxInput {
   scheme: StatusSchemeDefinition;
   fieldIndex?: Record<string, unknown>;
   now?: () => string;
-  /** 仅用于测试模拟 outbox 写入前崩溃以验证四表整体回滚 */
   faultBeforeOutbox?: () => void;
+  /** 仅服务端审核命令内部使用，REST/命令层不得透传客户端输入 */
+  skipReviewGuard?: boolean;
 }
 
 export function transitionTaskInTransaction(
@@ -162,7 +174,14 @@ export function transitionTaskInTransaction(
 
     const data = JSON.parse(row.data_json || '{}') as Record<string, unknown>;
     const mergedData = { ...data, ...(input.fieldIndex ?? {}) };
-    const guardValues: Record<string, unknown> = { ...mergedData, title: row.title, priority: row.priority };
+    const guardValues: Record<string, unknown> = {
+      ...mergedData,
+      ownerId: mergedData.ownerId ?? row.owner_id,
+      assignee: row.assignee_id,
+      assigneeId: row.assignee_id,
+      title: row.title,
+      priority: row.priority,
+    };
 
     const decision = canTransition({
       scheme: input.scheme,
@@ -174,21 +193,27 @@ export function transitionTaskInTransaction(
 
     const targetCategory =
       input.scheme.statuses.find((s) => s.id === input.toStatusId)?.category ?? row.status_category;
+    if (targetCategory === 'done' && !input.skipReviewGuard) {
+      const pendingReview = db.prepare("SELECT id FROM review WHERE task_id = ? AND status = 'pending' LIMIT 1").get(input.taskId);
+      if (pendingReview) throw new GuardRejectedError('artifact_review_pending');
+    }
     const now = clock();
+    const completedAt = targetCategory === 'done' ? (row.completed_at ?? now) : null;
 
     const updated = db
       .prepare(
-        'UPDATE task SET status_id = ?, status_category = ?, data_json = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?',
+        'UPDATE task SET status_id = ?, status_category = ?, completed_at = ?, data_json = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?',
       )
-      .run(input.toStatusId, targetCategory, JSON.stringify(mergedData), now, input.taskId, input.expectedVersion);
+      .run(input.toStatusId, targetCategory, completedAt, JSON.stringify(mergedData), now, input.taskId, input.expectedVersion);
     if (updated.changes !== 1) throw new VersionConflictError(input.taskId);
 
-    const upsertIdx = db.prepare(
-      'INSERT INTO task_field_value_index (task_id, field_id, value_text, value_num) VALUES (?, ?, ?, ?) ON CONFLICT(task_id, field_id) DO UPDATE SET value_text=excluded.value_text, value_num=excluded.value_num',
-    );
-    for (const [fieldId, value] of Object.entries(input.fieldIndex ?? {})) {
-      upsertIdx.run(input.taskId, fieldId, typeof value === 'number' ? null : value === null || value === undefined ? null : String(value), typeof value === 'number' ? value : null);
-    }
+    upsertFieldIndexValues(db, input.taskId, input.fieldIndex ?? {});
+    refreshAutoMilestonesAfterTaskChange(db, input.taskId, now);
+    emitTaskStatusNotifications(db, {
+      workspaceId: row.workspace_id, taskId: input.taskId, title: row.title,
+      ownerId: row.owner_id, executorId: row.assignee_id, targetCategory,
+      fromStatusId: row.status_id, toStatusId: input.toStatusId, actorId: input.actorId, nowIso: now,
+    });
 
     db.prepare('INSERT INTO activity (id, task_id, kind, payload_json, created_at) VALUES (?, ?, ?, ?, ?)').run(
       randomUUID(),

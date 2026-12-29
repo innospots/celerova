@@ -13,6 +13,7 @@
     "typecheck": "pactor-shell assemble && next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@celerova/task-core": "workspace:*",
     "@pactor-app/appearance": "link:../../../pactor/packages/appearance",
     "@pactor-app/blocks": "link:../../../pactor/packages/blocks",
     "@pactor-app/core": "link:../../../pactor/packages/core",

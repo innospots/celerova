@@ -1,0 +1,902 @@
+'use client';
+
+import {
+  createKanbanOnItemChange,
+  createTaskDataSource,
+  dataGridRequestToQuerySpec,
+  rowToTaskViewModel,
+  taskToKanbanCard,
+  type FilterAstNode,
+  type ProgressSummary,
+  type QuerySortItem,
+  type TaskViewModel,
+} from '@celerova/task-core';
+import { coerceFieldValue } from '@celerova/task-core';
+import { MetaFieldInput } from '@pactor-app/blocks';
+import { Button, Checkbox, Input, Segmented } from '@pactor-app/ui/components';
+import {
+  DataGrid,
+  Kanban,
+  ProgressBreakdownCard,
+  type DataGridColumn,
+  type SwimlaneItemChange,
+  type KanbanProps,
+} from '@pactor-pro/components';
+import { ProI18nProvider } from '@pactor-pro/i18n';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { TaskDetailShell, type TaskDetailPropertyEntry } from './TaskDetailShell';
+import { TaskCollaborationPanel } from './TaskCollaborationPanel';
+import { TaskReviewPanel } from './TaskReviewPanel';
+import { SavedQueryNavPanel, type AppliedSavedSpec } from './SavedQueryNavPanel';
+import { combineFilters } from '../saved-query-utils';
+import {
+  buildCreateCustomData,
+  fieldApiToView,
+  fieldsForTaskType,
+  type FieldApiRecord,
+  type FieldsFetcher,
+  type TypeBindingItem,
+} from '../field-dictionary-utils';
+
+const GRID_COLUMNS: DataGridColumn[] = [
+  { key: 'title', label: '标题', type: 'text' },
+  { key: 'statusCategory', label: '状态类别', type: 'text' },
+  { key: 'priority', label: '优先级', type: 'text' },
+  { key: 'dueDate', label: '截止日期', type: 'date' },
+  { key: 'estimate', label: '工作量', type: 'number', aggregate: 'sum' },
+];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  todo: '待处理',
+  active: '进行中',
+  waiting: '待反馈',
+  review: '待审核',
+  blocked: '阻塞',
+  done: '已完成',
+  canceled: '已取消',
+};
+
+const CATEGORY_COLORS: Record<string, string> = {
+  todo: 'gray',
+  active: 'blue',
+  waiting: 'amber',
+  review: 'purple',
+  blocked: 'red',
+  done: 'green',
+  canceled: 'gray',
+};
+
+const PRIORITY_LABELS: Record<string, string> = {
+  none: '无优先级',
+  low: '低',
+  normal: '普通',
+  high: '高',
+  urgent: '紧急',
+};
+
+type SavedQueryKey = 'all' | 'mine' | 'highPriority';
+
+const SAVED_QUERIES: Array<{ key: SavedQueryKey; label: string }> = [
+  { key: 'all', label: '全部任务' },
+  { key: 'mine', label: '我的任务' },
+  { key: 'highPriority', label: '高优先级' },
+];
+
+const PRESET_TYPE_OPTIONS = [
+  { id: 'Task', label: 'Task' },
+  { id: 'Feature', label: 'Feature' },
+  { id: 'Bug', label: 'Bug' },
+  { id: 'Test', label: 'Test' },
+  { id: 'Review', label: 'Review' },
+  { id: 'Request', label: 'Request' },
+];
+
+const DETAIL_FIELDS: Array<Omit<TaskDetailPropertyEntry, 'value'>> = [
+  { field: { fieldId: 'statusCategory', label: '状态类别', valueType: 'text' } },
+];
+
+const PRIORITY_OPTIONS = [
+  { value: 'none', label: '无优先级' },
+  { value: 'low', label: '低' },
+  { value: 'normal', label: '普通' },
+  { value: 'high', label: '高' },
+  { value: 'urgent', label: '紧急' },
+];
+
+interface LabelOption {
+  id: string;
+  name: string;
+  colorToken: string;
+  lifecycle: string;
+}
+
+type KanbanLabelDef = NonNullable<KanbanProps['labels']>[number];
+type KanbanLabelTone = NonNullable<KanbanLabelDef['tone']>;
+
+const LABEL_TONES: Record<string, KanbanLabelTone> = {
+  sky: 'sky',
+  teal: 'teal',
+  violet: 'violet',
+  amber: 'amber',
+  rose: 'rose',
+  green: 'green',
+  orchid: 'orchid',
+};
+
+const defaultFetcher: FieldsFetcher = (url, init) => fetch(url, init);
+
+async function fetchTaskSnapshot(fetcher: FieldsFetcher, extraFilter: FilterAstNode | undefined, sort?: QuerySortItem[]) {
+  const spec = dataGridRequestToQuerySpec(
+    { start: 0, end: 200, sort: (sort ?? []).map((s) => ({ key: s.fieldId, dir: s.direction })), filters: {}, search: '', signal: new AbortController().signal },
+    extraFilter,
+  );
+  const res = await fetcher('/api/tasks/query', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(spec),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as {
+    rows: Array<Record<string, unknown>>;
+    summary?: ProgressSummary;
+  };
+  const models = body.rows.map(rowToTaskViewModel);
+  const versions = new Map<string, number>();
+  const rawById: Record<string, Record<string, unknown>> = {};
+  for (const row of body.rows) {
+    const model = rowToTaskViewModel(row);
+    versions.set(model.id, model.version);
+    rawById[model.id] = row;
+  }
+  return { models, versions, rawById, summary: body.summary ?? null };
+}
+
+export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
+  const fetcher = props?.fetcher ?? defaultFetcher;
+  const [savedQuery, setSavedQuery] = useState<SavedQueryKey>('all');
+  const [tasks, setTasks] = useState<TaskViewModel[]>([]);
+  const [rawById, setRawById] = useState<Record<string, Record<string, unknown>>>({});
+  const [summary, setSummary] = useState<ProgressSummary | null>(null);
+  const [notice, setNotice] = useState('');
+  const [deepLinkTargetId] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('taskId') : null,
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(deepLinkTargetId);
+  const [deepLinkTask, setDeepLinkTask] = useState<TaskViewModel | null>(null);
+  const [deepLinkRaw, setDeepLinkRaw] = useState<Record<string, unknown> | null>(null);
+  const versionsRef = useRef(new Map<string, number>());
+
+  const [allFields, setAllFields] = useState<FieldApiRecord[]>([]);
+  const [memberOptions, setMemberOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [bindingsByType, setBindingsByType] = useState<Record<string, TypeBindingItem[]>>({});
+  const bindingsRequestedRef = useRef(new Set<string>());
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [createTitle, setCreateTitle] = useState('');
+  const [createTypeId, setCreateTypeId] = useState('Task');
+  const [createPriority, setCreatePriority] = useState('normal');
+  const [createValues, setCreateValues] = useState<Record<string, unknown>>({});
+  const [createError, setCreateError] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const [customDraft, setCustomDraft] = useState<Record<string, unknown>>({});
+  const [customDirty, setCustomDirty] = useState<Record<string, boolean>>({});
+  const [savingCustom, setSavingCustom] = useState(false);
+
+  const [allLabels, setAllLabels] = useState<LabelOption[]>([]);
+  const [selectedLabelValue, setSelectedLabelValue] = useState('');
+  const [appliedSavedSpec, setAppliedSavedSpec] = useState<AppliedSavedSpec | null>(null);
+  const [appliedSavedLabel, setAppliedSavedLabel] = useState('');
+  const [showLabelSummary, setShowLabelSummary] = useState(false);
+  const [labelGroups, setLabelGroups] = useState<Array<{ key: string; label: string; count: number }>>([]);
+  const [coreDraft, setCoreDraft] = useState<Record<string, unknown>>({});
+  const [coreDirty, setCoreDirty] = useState<Record<string, boolean>>({});
+  const [savingCore, setSavingCore] = useState(false);
+  const [labelDraft, setLabelDraft] = useState<string[]>([]);
+  const [newLabelName, setNewLabelName] = useState('');
+  const [savingLabels, setSavingLabels] = useState(false);
+
+  const extraFilter = useMemo<FilterAstNode | undefined>(() => {
+    let presetCond: FilterAstNode | undefined;
+    if (savedQuery === 'mine') presetCond = { kind: 'cond', fieldId: 'assignee', op: 'eq', value: 'currentUser' };
+    else if (savedQuery === 'highPriority') presetCond = { kind: 'cond', fieldId: 'priority', op: 'in', value: ['high', 'urgent'] };
+    let labelCond: FilterAstNode | undefined;
+    if (selectedLabelValue === '__empty__') labelCond = { kind: 'cond', fieldId: 'labelIds', op: 'empty' };
+    else if (selectedLabelValue) labelCond = { kind: 'cond', fieldId: 'labelIds', op: 'eq', value: selectedLabelValue };
+    return combineFilters(appliedSavedSpec?.filter, presetCond, labelCond);
+  }, [savedQuery, selectedLabelValue, appliedSavedSpec]);
+
+  const appliedSort = appliedSavedSpec?.sort;
+  const handleApplySaved = useCallback((spec: AppliedSavedSpec, label?: string) => {
+    setAppliedSavedSpec(spec);
+    setAppliedSavedLabel(label ?? '保存的筛选');
+  }, []);
+
+  const applyResult = useCallback((result: Awaited<ReturnType<typeof fetchTaskSnapshot>>) => {
+    versionsRef.current = result.versions;
+    setTasks(result.models);
+    setRawById(result.rawById);
+    setSummary(result.summary);
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const result = await fetchTaskSnapshot(fetcher, extraFilter, appliedSort);
+      applyResult(result);
+    } catch (err) {
+      setNotice(`查询失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, [fetcher, extraFilter, appliedSort, applyResult]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchTaskSnapshot(fetcher, extraFilter, appliedSort)
+      .then((result) => {
+        if (alive) applyResult(result);
+      })
+      .catch((err: unknown) => {
+        if (alive) setNotice(`查询失败：${err instanceof Error ? err.message : String(err)}`);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fetcher, extraFilter, appliedSort, applyResult]);
+
+  const loadLabels = useCallback(async () => {
+    const res = await fetcher('/api/v1/labels');
+    const body = (await res.json().catch(() => ({}))) as { labels?: LabelOption[] };
+    if (Array.isArray(body.labels)) setAllLabels(body.labels);
+  }, [fetcher]);
+
+  useEffect(() => {
+    void loadLabels().catch(() => {});
+  }, [loadLabels]);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      fetcher('/api/v1/fields').then((r) => r.json()),
+      fetcher('/api/v1/members').then((r) => r.json()).catch(() => ({ members: [] })),
+    ])
+      .then(([fieldsBody, membersBody]) => {
+        if (!alive) return;
+        setAllFields(Array.isArray(fieldsBody?.fields) ? (fieldsBody.fields as FieldApiRecord[]) : []);
+        const members = Array.isArray(membersBody?.members) ? membersBody.members : [];
+        setMemberOptions(members.map((m: { id: string; name: string }) => ({ value: String(m.id), label: String(m.name ?? m.id) })));
+      })
+      .catch(() => {
+        if (alive) setAllFields([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fetcher]);
+
+  useEffect(() => {
+    if (!deepLinkTargetId) return;
+    let alive = true;
+    fetcher(`/api/v1/tasks/${encodeURIComponent(deepLinkTargetId)}`)
+      .then(async (res) => {
+        const body = (await res.json().catch(() => ({}))) as { task?: Record<string, unknown> };
+        if (!alive) return;
+        if (res.ok && body.task) {
+          setDeepLinkRaw(body.task);
+          setDeepLinkTask(rowToTaskViewModel(body.task));
+        } else {
+          setNotice('目标任务不存在或当前身份无权访问');
+        }
+      })
+      .catch(() => {
+        if (alive) setNotice('目标任务加载失败');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fetcher, deepLinkTargetId]);
+
+  const selected = useMemo(
+    () => tasks.find((t) => t.id === selectedId) ?? (deepLinkTask && deepLinkTask.id === selectedId ? deepLinkTask : null),
+    [tasks, selectedId, deepLinkTask],
+  );
+  const selectedRaw = selectedId
+    ? (rawById[selectedId] ?? (deepLinkRaw && selectedId === deepLinkRaw.id ? deepLinkRaw : null))
+    : null;
+  const selectedTypeId = selectedRaw ? String(selectedRaw.typeId ?? 'Task') : 'Task';
+  const selectedRawVersion = selectedRaw ? Number(selectedRaw.version ?? 1) : 0;
+
+  const ensureTypeBindings = useCallback(
+    (typeId: string) => {
+      if (!typeId || bindingsRequestedRef.current.has(typeId)) return;
+      bindingsRequestedRef.current.add(typeId);
+      fetcher(`/api/v1/task-types/${encodeURIComponent(typeId)}/fields`)
+        .then((res) => (res.ok ? res.json() : { bindings: [] }))
+        .then((body) => {
+          setBindingsByType((prev) => ({
+            ...prev,
+            [typeId]: Array.isArray(body?.bindings) ? (body.bindings as TypeBindingItem[]) : [],
+          }));
+        })
+        .catch(() => {
+          bindingsRequestedRef.current.delete(typeId);
+        });
+    },
+    [fetcher],
+  );
+
+  useEffect(() => {
+    if (showCreate) ensureTypeBindings(createTypeId);
+  }, [showCreate, createTypeId, ensureTypeBindings]);
+
+  useEffect(() => {
+    if (selected) ensureTypeBindings(selectedTypeId);
+  }, [selected, selectedTypeId, ensureTypeBindings]);
+
+  useEffect(() => {
+    const initial: Record<string, unknown> = {};
+    if (selectedRaw) {
+      for (const f of allFields) {
+        if (selectedRaw[f.fieldId] !== undefined) initial[f.fieldId] = selectedRaw[f.fieldId];
+      }
+    }
+    setCustomDraft(initial);
+    setCustomDirty({});
+  }, [selected?.id, selectedRawVersion, selectedRaw, allFields]);
+
+  useEffect(() => {
+    if (selectedRaw) {
+      setCoreDraft({
+        priority: selectedRaw.priority ?? 'normal',
+        ownerId: selectedRaw.ownerId ?? null,
+        assigneeId: selectedRaw.assigneeId ?? null,
+        dueDate: selectedRaw.dueDate ?? null,
+      });
+      setLabelDraft(Array.isArray(selectedRaw.labelIds) ? (selectedRaw.labelIds as string[]).slice() : []);
+    } else {
+      setCoreDraft({});
+      setLabelDraft([]);
+    }
+    setCoreDirty({});
+  }, [selected?.id, selectedRawVersion]);
+
+  const reloadRef = useRef(reload);
+  useEffect(() => {
+    reloadRef.current = reload;
+  }, [reload]);
+
+  const baseChangeRef = useRef<ReturnType<typeof createKanbanOnItemChange> | null>(null);
+  useEffect(() => {
+    baseChangeRef.current = createKanbanOnItemChange({
+      getExpectedVersion: (itemId) => versionsRef.current.get(itemId) ?? 1,
+    });
+  }, []);
+
+  const onKanbanItemChange = useCallback(async (event: SwimlaneItemChange) => {
+    const base = baseChangeRef.current;
+    if (!base) return;
+    try {
+      await base(event);
+      setNotice('');
+    } catch (err) {
+      setNotice(`状态命令被拒绝，已回滚卡片：${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    } finally {
+      await reloadRef.current();
+    }
+  }, []);
+
+  const dataSource = useMemo(() => createTaskDataSource({ extraFilter }), [extraFilter]);
+  const kanbanColumns = useMemo(
+    () => ['todo', 'active', 'review', 'done'].map((c) => ({ id: c, name: CATEGORY_LABELS[c] ?? c })),
+    [],
+  );
+  const kanbanCards = useMemo(() => tasks.map((t) => taskToKanbanCard(t)), [tasks]);
+  const kanbanLabelDefs = useMemo(
+    () =>
+      allLabels
+        .filter((l) => l.lifecycle !== 'archived')
+        .map((l): KanbanLabelDef => ({ id: l.id, name: l.name, ...(LABEL_TONES[l.colorToken] ? { tone: LABEL_TONES[l.colorToken] } : {}) })),
+    [allLabels],
+  );
+  const activeLabelChoices = useMemo(
+    () => allLabels.filter((l) => l.lifecycle !== 'archived' || labelDraft.includes(l.id)),
+    [allLabels, labelDraft],
+  );
+  const segments = useMemo(() => {
+    if (!summary) return [];
+    return Object.entries(summary.segments).map(([key, count]) => ({
+      key,
+      label: CATEGORY_LABELS[key] ?? key,
+      count,
+      colorToken: CATEGORY_COLORS[key] ?? 'gray',
+    }));
+  }, [summary]);
+
+  const detailProperties = useMemo<TaskDetailPropertyEntry[]>(() => {
+    if (!selected) return [];
+    const record = selected as unknown as Record<string, unknown>;
+    return DETAIL_FIELDS.map(({ field }) => ({
+      field,
+      value: field.fieldId === 'statusCategory'
+        ? (CATEGORY_LABELS[String(record[field.fieldId])] ?? record[field.fieldId])
+        : record[field.fieldId] ?? null,
+    }));
+  }, [selected]);
+
+  const createCustomFields = useMemo(
+    () => fieldsForTaskType(allFields, bindingsByType[createTypeId]),
+    [allFields, bindingsByType, createTypeId],
+  );
+
+  const detailCustomFields = useMemo(() => {
+    if (!selectedRaw) return [];
+    const map = new Map<string, { field: FieldApiRecord; required: boolean }>();
+    for (const item of fieldsForTaskType(allFields, bindingsByType[selectedTypeId])) {
+      map.set(item.field.fieldId, item);
+    }
+    for (const f of allFields) {
+      if (f.lifecycle !== 'archived' && !map.has(f.fieldId) && selectedRaw[f.fieldId] !== undefined && selectedRaw[f.fieldId] !== null) {
+        map.set(f.fieldId, { field: f, required: false });
+      }
+    }
+    return [...map.values()];
+  }, [selectedRaw, allFields, bindingsByType, selectedTypeId]);
+
+  const handleCreateSubmit = async () => {
+    if (!createTitle.trim()) {
+      setCreateError('标题不能为空');
+      return;
+    }
+    setCreating(true);
+    setCreateError('');
+    try {
+      const res = await fetcher('/api/v1/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: createTitle.trim(),
+          typeId: createTypeId,
+          priority: createPriority,
+          data: buildCreateCustomData(createValues),
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setCreateError(String(body.reason ?? body.error ?? `HTTP ${res.status}`));
+        return;
+      }
+      setCreateTitle('');
+      setCreateValues({});
+      setShowCreate(false);
+      await reload();
+      setNotice('任务已创建');
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleSaveCustomFields = async () => {
+    if (!selectedRaw || savingCustom) return;
+    const dirtyKeys = Object.keys(customDirty).filter((k) => customDirty[k]);
+    const patchData: Record<string, unknown> = {};
+    for (const k of dirtyKeys) {
+      const v = customDraft[k];
+      patchData[k] = v === undefined || v === '' ? null : v;
+    }
+    if (dirtyKeys.length === 0) {
+      setNotice('自定义属性已保存');
+      return;
+    }
+    setSavingCustom(true);
+    try {
+      const res = await fetcher(`/api/v1/tasks/${encodeURIComponent(String(selectedRaw.id))}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedVersion: Number(selectedRaw.version ?? selectedRawVersion ?? 1),
+          patch: { data: patchData },
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setNotice(`保存自定义属性失败：${String(body.reason ?? body.error ?? res.status)}`);
+        if (res.status === 409) await reload();
+        return;
+      }
+      setCustomDirty({});
+      await reload();
+      setNotice('自定义属性已保存');
+    } catch (err) {
+      setNotice(`保存自定义属性失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSavingCustom(false);
+    }
+  };
+
+  const toggleLabelSummary = async () => {
+    const next = !showLabelSummary;
+    setShowLabelSummary(next);
+    if (next) {
+      try {
+        const res = await fetcher('/api/tasks/query', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ groupBy: ['labelIds'] }),
+        });
+        const body = (await res.json().catch(() => ({}))) as { groups?: Array<{ key: string; label: string; count: number }> };
+        setLabelGroups(Array.isArray(body.groups) ? body.groups : []);
+      } catch {
+        setLabelGroups([]);
+      }
+    }
+  };
+
+  const handleSaveCore = async () => {
+    if (!selectedRaw || savingCore) return;
+    const patch: Record<string, unknown> = {};
+    for (const key of ['priority', 'ownerId', 'assigneeId', 'dueDate']) {
+      if (coreDirty[key]) patch[key] = coreDraft[key] ?? null;
+    }
+    if (Object.keys(patch).length === 0) {
+      setNotice('执行信息已保存');
+      return;
+    }
+    setSavingCore(true);
+    try {
+      const res = await fetcher(`/api/v1/tasks/${encodeURIComponent(String(selectedRaw.id))}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedVersion: Number(selectedRaw.version ?? 1), patch }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setNotice(`保存执行信息失败：${String(body.reason ?? body.error ?? res.status)}`);
+        if (res.status === 409) await reload();
+        return;
+      }
+      setCoreDirty({});
+      await reload();
+      setNotice('执行信息已保存');
+    } catch (err) {
+      setNotice(`保存执行信息失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSavingCore(false);
+    }
+  };
+
+  const handleSaveLabels = async (overrideIds?: string[], successText = '标签已保存') => {
+    if (!selectedRaw || savingLabels) return;
+    setSavingLabels(true);
+    try {
+      const res = await fetcher(`/api/v1/tasks/${encodeURIComponent(String(selectedRaw.id))}/labels`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ labelIds: overrideIds ?? labelDraft, expectedVersion: Number(selectedRaw.version ?? 1) }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setNotice(`保存标签失败：${String(body.reason ?? body.error ?? res.status)}`);
+        if (res.status === 409) await reload();
+        return;
+      }
+      await loadLabels();
+      await reload();
+      setNotice(successText);
+    } catch (err) {
+      setNotice(`保存标签失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSavingLabels(false);
+    }
+  };
+
+  const handleQuickCreateLabel = async () => {
+    const name = newLabelName.trim();
+    if (!name || !selectedRaw || savingLabels) return;
+    setSavingLabels(true);
+    try {
+      const res = await fetcher('/api/v1/labels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { label?: { id?: string }; reason?: string; error?: string };
+      if (!res.ok || !body.label?.id) {
+        setNotice(`新建标签失败：${String(body.reason ?? body.error ?? res.status)}`);
+        return;
+      }
+      setSavingLabels(false);
+      await handleSaveLabels([...labelDraft, body.label.id], '标签已添加');
+      setNewLabelName('');
+    } catch (err) {
+      setNotice(`新建标签失败：${err instanceof Error ? err.message : String(err)}`);
+      setSavingLabels(false);
+    }
+  };
+
+  return (
+    <ProI18nProvider locale="zh-CN">
+      <div data-testid="task-board-view" style={{ display: 'grid', gridTemplateColumns: '270px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+        <SavedQueryNavPanel activeFilter={extraFilter} activeSort={appliedSort} onApplySpec={handleApplySaved} fetcher={fetcher} />
+        <div style={{ display: 'grid', gap: 16, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <h1 style={{ margin: 0, fontSize: 20, marginRight: 12 }}>任务视图</h1>
+            {SAVED_QUERIES.map((item) => (
+              <Button
+                key={item.key}
+                text={item.label}
+                variant={savedQuery === item.key ? 'primary' : 'default'}
+                onClick={() => { setSavedQuery(item.key); setAppliedSavedSpec(null); }}
+              />
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <span data-testid="open-create-task">
+              <Button
+                text="新建任务"
+                variant="primary"
+                onClick={() => {
+                  setShowCreate((prev) => !prev);
+                  setCreateError('');
+                }}
+              />
+            </span>
+            <Button text="刷新" onClick={() => void reload()} />
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>标签筛选</span>
+          <div data-testid="label-filter-segmented">
+            <Segmented
+              options={[{ label: '全部标签', value: '' }, { label: '未设置', value: '__empty__' }, ...allLabels.filter((l) => l.lifecycle !== 'archived').map((l) => ({ label: l.name, value: l.id }))]}
+              value={selectedLabelValue}
+              onChange={(v) => setSelectedLabelValue(String(v))}
+            />
+          </div>
+          <Button text={showLabelSummary ? '收起标签汇总' : '按标签汇总'} onClick={() => void toggleLabelSummary()} />
+        </div>
+
+        {showLabelSummary && (
+          <div data-testid="label-summary-card" style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 13 }}>按标签分组（点击组名筛选任务；多标签任务会出现在多个组）：</span>
+            {labelGroups.map((g) => (
+              <div key={g.key} data-label-group={g.key}>
+                <Button text={`${g.label}（${g.count}）`} onClick={() => { setSelectedLabelValue(g.key); setShowLabelSummary(false); }} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {showCreate && (
+          <section
+            data-testid="create-task-panel"
+            style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 16, display: 'grid', gap: 12 }}
+          >
+            <h2 style={{ margin: 0, fontSize: 16 }}>新建任务</h2>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                标题{' '}
+                <Input ariaLabel="任务标题" value={createTitle} placeholder="输入任务标题" onChange={setCreateTitle} />
+              </label>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <span style={{ fontSize: 13 }}>类型</span>
+                <div data-testid="create-type-segmented">
+                  <Segmented
+                    options={PRESET_TYPE_OPTIONS.map((t) => ({ label: t.label, value: t.id }))}
+                    value={createTypeId}
+                    onChange={(v) => setCreateTypeId(String(v))}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <span style={{ fontSize: 13 }}>优先级</span>
+                <Segmented
+                  options={Object.entries(PRIORITY_LABELS).map(([value, label]) => ({ value, label }))}
+                  value={createPriority}
+                  onChange={(v) => setCreatePriority(String(v))}
+                />
+              </div>
+            </div>
+
+            {createCustomFields.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+                {createCustomFields.map(({ field, required }) => {
+                  const view = fieldApiToView(field);
+                  return (
+                    <div key={field.fieldId} data-custom-field={field.fieldId} style={{ display: 'grid', gap: 4 }}>
+                      <span style={{ fontSize: 13 }}>{field.label}{required ? ' *' : ''}</span>
+                      <MetaFieldInput
+                        valueType={view.valueType}
+                        cardinality={view.cardinality}
+                        options={field.valueType === 'user' ? memberOptions : view.options}
+                        unit={view.unit}
+                        precision={view.precision}
+                        emptyLabel={view.emptyLabel}
+                        value={coerceFieldValue(createValues[field.fieldId]) ?? undefined}
+                        onChange={(next) => setCreateValues((prev) => ({ ...prev, [field.fieldId]: next }))}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {createError && <div role="alert" style={{ fontSize: 13 }}>{createError}</div>}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button text="创建任务" variant="primary" loading={creating} onClick={() => void handleCreateSubmit()} />
+              <Button text="取消" onClick={() => setShowCreate(false)} />
+            </div>
+          </section>
+        )}
+
+        {appliedSavedSpec && (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+            <span>已应用过滤标签：{appliedSavedLabel}</span>
+            <Button text="清除过滤标签" size="small" onClick={() => setAppliedSavedSpec(null)} />
+          </div>
+        )}
+
+        {notice && (
+          <div role="status" style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+            {notice}
+          </div>
+        )}
+
+        <ProgressBreakdownCard
+          title="当前视图进度"
+          scopeNotice="服务端按同一过滤条件聚合，已取消任务不计入完成率分母"
+          totalLabel={summary ? `共 ${summary.total} 项有效任务` : '加载中…'}
+          completionRate={summary?.completionRate ?? null}
+          segments={segments}
+          metrics={[{ key: 'loaded', label: '已加载任务', value: tasks.length }]}
+        />
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, minWidth: 0 }}>
+          <div style={{ minWidth: 0, width: '100%' }}>
+            <Kanban
+              labels={kanbanLabelDefs}
+              columns={kanbanColumns}
+              cards={kanbanCards}
+              onItemChange={onKanbanItemChange}
+              onSelectedCardChange={(card) => setSelectedId(card?.id ?? null)}
+              editorMode="external"
+              height={420}
+            />
+          </div>
+
+          {selected && (
+            <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'grid', gap: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button text="关闭详情" onClick={() => setSelectedId(null)} />
+              </div>
+              <TaskDetailShell
+                title={selected.title}
+                statusLabel={CATEGORY_LABELS[selected.statusCategory] ?? selected.statusCategory}
+                properties={detailProperties}
+                readOnly
+              />
+              <div
+                data-testid="detail-custom-fields"
+                style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 14 }}>自定义属性</strong>
+                  <span data-testid="save-custom-fields">
+                    <Button text="保存自定义属性" variant="primary" loading={savingCustom} onClick={() => void handleSaveCustomFields()} />
+                  </span>
+                </div>
+                {detailCustomFields.length === 0 ? (
+                  <div style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>当前任务类型暂无可用自定义属性</div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+                    {detailCustomFields.map(({ field, required }) => {
+                      const view = fieldApiToView(field);
+                      return (
+                        <div key={field.fieldId} data-custom-field={field.fieldId} style={{ display: 'grid', gap: 4 }}>
+                          <span style={{ fontSize: 13 }}>{field.label}{required ? ' *' : ''}</span>
+                          <MetaFieldInput
+                            valueType={view.valueType}
+                            cardinality={view.cardinality}
+                            options={field.valueType === 'user' ? memberOptions : view.options}
+                            unit={view.unit}
+                            precision={view.precision}
+                            emptyLabel={view.emptyLabel}
+                            value={coerceFieldValue(customDraft[field.fieldId]) ?? undefined}
+                            onChange={(next) => {
+                              setCustomDraft((prev) => ({ ...prev, [field.fieldId]: next }));
+                              setCustomDirty((prev) => ({ ...prev, [field.fieldId]: true }));
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              <div data-testid="core-fields-editor" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 14 }}>执行信息</strong>
+                  <span data-testid="save-core-fields">
+                    <Button text="保存执行信息" variant="primary" loading={savingCore} onClick={() => void handleSaveCore()} />
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <div style={{ display: 'grid', gap: 4 }}>
+                    <span style={{ fontSize: 13 }}>优先级</span>
+                    <Segmented
+                      options={PRIORITY_OPTIONS}
+                      value={String(coreDraft.priority ?? 'normal')}
+                      onChange={(v) => {
+                        setCoreDraft((prev) => ({ ...prev, priority: String(v) }));
+                        setCoreDirty((prev) => ({ ...prev, priority: true }));
+                      }}
+                    />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                    <div style={{ display: 'grid', gap: 4 }}>
+                      <span style={{ fontSize: 13 }}>负责人</span>
+                      <MetaFieldInput
+                        valueType="user" options={memberOptions}
+                        value={coerceFieldValue(coreDraft.ownerId) ?? undefined}
+                        onChange={(next) => { setCoreDraft((p) => ({ ...p, ownerId: next ?? null })); setCoreDirty((p) => ({ ...p, ownerId: true })); }}
+                      />
+                    </div>
+                    <div style={{ display: 'grid', gap: 4 }}>
+                      <span style={{ fontSize: 13 }}>执行者</span>
+                      <MetaFieldInput
+                        valueType="user" options={memberOptions}
+                        value={coerceFieldValue(coreDraft.assigneeId) ?? undefined}
+                        onChange={(next) => { setCoreDraft((p) => ({ ...p, assigneeId: next ?? null })); setCoreDirty((p) => ({ ...p, assigneeId: true })); }}
+                      />
+                    </div>
+                    <div style={{ display: 'grid', gap: 4 }}>
+                      <span style={{ fontSize: 13 }}>截止时间</span>
+                      <MetaFieldInput
+                        valueType="date"
+                        value={typeof coreDraft.dueDate === 'string' ? coreDraft.dueDate : undefined}
+                        onChange={(next) => { setCoreDraft((p) => ({ ...p, dueDate: next ?? null })); setCoreDirty((p) => ({ ...p, dueDate: true })); }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div data-testid="task-labels-editor" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <strong style={{ fontSize: 14 }}>任务标签</strong>
+                  <span data-testid="save-task-labels">
+                    <Button text="保存标签" variant="primary" loading={savingLabels} onClick={() => void handleSaveLabels()} />
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                  {activeLabelChoices.length === 0 ? (
+                    <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>暂无可用标签，可在下方快速新建或到设置页维护。</span>
+                  ) : activeLabelChoices.map((l) => (
+                    <Checkbox
+                      key={l.id}
+                      label={l.lifecycle === 'archived' ? `${l.name}（已归档）` : l.name}
+                      value={labelDraft.includes(l.id)}
+                      onChange={(checked) => setLabelDraft((prev) => checked ? [...new Set([...prev, l.id])] : prev.filter((x) => x !== l.id))}
+                    />
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Input ariaLabel="详情新标签名称" value={newLabelName} placeholder="新建标签名称…" onChange={setNewLabelName} />
+                  <Button text="新建并添加标签" onClick={() => void handleQuickCreateLabel()} />
+                </div>
+              </div>
+
+              <TaskReviewPanel key={selected.id} taskId={selected.id} fetcher={fetcher} onTaskChanged={() => void reload()} />
+              <TaskCollaborationPanel key={selected.id} taskId={selected.id} fetcher={fetcher} />
+            </div>
+          )}
+
+          <DataGrid key={savedQuery} columns={GRID_COLUMNS} dataSource={dataSource} locale="zh-CN" maxHeight={360} />
+        </div>
+        </div>
+      </div>
+    </ProI18nProvider>
+  );
+}

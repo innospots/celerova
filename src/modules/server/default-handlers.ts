@@ -1,20 +1,38 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { openTaskDatabase, seedTaskRow, type TaskDatabase } from '../store/sqlite-store';
-import { DEFAULT_SCHEME } from './presets';
+import { DEFAULT_ACTOR_ID, DEFAULT_PROJECT_ID, DEFAULT_WORKSPACE_ID } from '../store/migrations';
+import { DEFAULT_SCHEME, PRESET_SCHEMES_BY_TYPE } from './presets';
 import { POC_QUERY_FIELDS, POC_SEARCH_COLUMNS } from './query-fields';
 import { createTaskHandlers } from './task-handlers';
+import { createProjectHandlers } from './project-handlers';
+import { createFieldHandlers } from './field-handlers';
+import { createMemberHandlers } from './member-handlers';
+import { createMilestoneHandlers } from './milestone-handlers';
+import { createCollaborationHandlers } from './collaboration-handlers';
+import { createNotificationHandlers } from './notification-handlers';
+import { createLabelHandlers } from './label-handlers';
+import { createSavedQueryHandlers } from './saved-query-handlers';
+import { createNavigationHandlers } from './navigation-handlers';
+import { createReviewHandlers } from './review-handlers';
 
 type TaskHandlers = ReturnType<typeof createTaskHandlers>;
+type ProjectHandlers = ReturnType<typeof createProjectHandlers>;
+type FieldHandlers = ReturnType<typeof createFieldHandlers>;
 
 const globalStore = globalThis as unknown as {
   __celerovaTaskDb?: TaskDatabase;
   __celerovaTaskHandlers?: TaskHandlers;
+  __celerovaProjectHandlers?: ProjectHandlers;
+  __celerovaProjectHandlersDb?: TaskDatabase;
 };
 
 function seedIfEmpty(db: TaskDatabase): void {
   const count = (db.prepare('SELECT COUNT(*) AS c FROM task').get() as { c: number }).c;
-  if (count > 0) return;
+  if (count > 0) {
+    ensureSeedTeammateProjectAccess(db);
+    return;
+  }
   const demo = [
     { id: 'seed-1', title: '梳理需求边界', statusId: 'todo', statusCategory: 'todo', priority: 'high', estimate: 5, assigneeId: 'u-demo-1', dueDay: '2026-12-20', data: { startDate: '2026-12-18', endDate: '2026-12-20' } },
     { id: 'seed-2', title: '设计系统模型', statusId: 'todo', statusCategory: 'todo', priority: 'normal', estimate: 8, assigneeId: 'u-other', dueDay: '2026-12-22', data: { startDate: '2026-12-19', endDate: '2026-12-22' } },
@@ -27,23 +45,145 @@ function seedIfEmpty(db: TaskDatabase): void {
   for (const row of demo) {
     seedTaskRow(db, {
       ...row,
+      workspaceId: DEFAULT_WORKSPACE_ID,
+      projectId: DEFAULT_PROJECT_ID,
+      typeId: 'Task',
+      ownerId: row.assigneeId,
       data: { ...row.data, ownerId: row.assigneeId },
     });
   }
+  db.prepare('INSERT OR IGNORE INTO principal (id, kind, name, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run('u-other', 'user', 'Demo Teammate', 'active', new Date().toISOString(), new Date().toISOString());
+  db.prepare('INSERT OR IGNORE INTO membership (workspace_id, principal_id, role, created_at) VALUES (?, ?, ?, ?)')
+    .run(DEFAULT_WORKSPACE_ID, 'u-other', 'member', new Date().toISOString());
+  ensureSeedTeammateProjectAccess(db);
+}
+
+function ensureSeedTeammateProjectAccess(db: TaskDatabase): void {
+  db.prepare(
+    `INSERT OR IGNORE INTO project_member (project_id, principal_id, role, created_at)
+     SELECT ?, 'u-other', 'editor', ? WHERE EXISTS (SELECT 1 FROM principal WHERE id = 'u-other') AND EXISTS (SELECT 1 FROM project WHERE id = ?)`,
+  ).run(DEFAULT_PROJECT_ID, new Date().toISOString(), DEFAULT_PROJECT_ID);
+}
+
+export function getDefaultTaskDatabase(): TaskDatabase {
+  if (!globalStore.__celerovaTaskDb) {
+    const dbPath = process.env.TASK_DB_PATH || path.join(process.cwd(), '.data', 'tasks.sqlite');
+    if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    const db = openTaskDatabase(dbPath);
+    seedIfEmpty(db);
+    globalStore.__celerovaTaskDb = db;
+  }
+  return globalStore.__celerovaTaskDb;
 }
 
 export function getDefaultTaskHandlers(): TaskHandlers {
   if (globalStore.__celerovaTaskHandlers) return globalStore.__celerovaTaskHandlers;
-  const dbPath = process.env.TASK_DB_PATH || path.join(process.cwd(), '.data', 'tasks.sqlite');
-  if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  const db = globalStore.__celerovaTaskDb ?? openTaskDatabase(dbPath);
-  seedIfEmpty(db);
-  globalStore.__celerovaTaskDb = db;
+  const db = getDefaultTaskDatabase();
   globalStore.__celerovaTaskHandlers = createTaskHandlers({
     db,
     scheme: DEFAULT_SCHEME,
+    schemesByType: PRESET_SCHEMES_BY_TYPE,
     fields: POC_QUERY_FIELDS,
     searchColumns: POC_SEARCH_COLUMNS,
+    actor: { actorId: process.env.TASK_ACTOR_ID || DEFAULT_ACTOR_ID, workspaceId: DEFAULT_WORKSPACE_ID },
   });
   return globalStore.__celerovaTaskHandlers;
+}
+
+export function getDefaultProjectHandlers(): ProjectHandlers {
+  const db = getDefaultTaskDatabase();
+  if (!globalStore.__celerovaProjectHandlers || globalStore.__celerovaProjectHandlersDb !== db) {
+    globalStore.__celerovaProjectHandlers = createProjectHandlers({
+      db,
+      actor: { actorId: process.env.TASK_ACTOR_ID || DEFAULT_ACTOR_ID, workspaceId: DEFAULT_WORKSPACE_ID },
+    });
+    globalStore.__celerovaProjectHandlersDb = db;
+  }
+  return globalStore.__celerovaProjectHandlers;
+}
+
+export function getTaskHandlersForActor(actorId: string): TaskHandlers {
+  return createTaskHandlers({
+    db: getDefaultTaskDatabase(),
+    scheme: DEFAULT_SCHEME,
+    schemesByType: PRESET_SCHEMES_BY_TYPE,
+    fields: POC_QUERY_FIELDS,
+    searchColumns: POC_SEARCH_COLUMNS,
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getProjectHandlersForActor(actorId: string): ProjectHandlers {
+  return createProjectHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getFieldHandlersForActor(actorId: string): FieldHandlers {
+  return createFieldHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getDefaultFieldHandlers(): FieldHandlers {
+  return getFieldHandlersForActor(process.env.TASK_ACTOR_ID || DEFAULT_ACTOR_ID);
+}
+
+export function getMemberHandlersForActor(actorId: string): ReturnType<typeof createMemberHandlers> {
+  return createMemberHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getMilestoneHandlersForActor(actorId: string): ReturnType<typeof createMilestoneHandlers> {
+  return createMilestoneHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getCollaborationHandlersForActor(actorId: string): ReturnType<typeof createCollaborationHandlers> {
+  return createCollaborationHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getNotificationHandlersForActor(actorId: string): ReturnType<typeof createNotificationHandlers> {
+  return createNotificationHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getLabelHandlersForActor(actorId: string): ReturnType<typeof createLabelHandlers> {
+  return createLabelHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getSavedQueryHandlersForActor(actorId: string): ReturnType<typeof createSavedQueryHandlers> {
+  return createSavedQueryHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getNavigationHandlersForActor(actorId: string): ReturnType<typeof createNavigationHandlers> {
+  return createNavigationHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
+}
+
+export function getReviewHandlersForActor(actorId: string): ReturnType<typeof createReviewHandlers> {
+  return createReviewHandlers({
+    db: getDefaultTaskDatabase(),
+    actor: { actorId, workspaceId: DEFAULT_WORKSPACE_ID },
+  });
 }

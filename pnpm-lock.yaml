@@ -120,6 +120,9 @@ importers:
 
   apps/web-shell:
     dependencies:
+      '@celerova/task-core':
+        specifier: workspace:*
+        version: link:../../packages/task-core
       '@pactor-app/appearance':
         specifier: link:../../../pactor/packages/appearance
         version: link:../../../pactor/packages/appearance

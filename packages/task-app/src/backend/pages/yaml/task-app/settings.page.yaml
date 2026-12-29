@@ -8,6 +8,7 @@ body:
     direction: vertical
     gap: 16
   children:
+    - type: TaskFieldsSettings
     - type: StatusSchemeDesigner
       props:
         categories:

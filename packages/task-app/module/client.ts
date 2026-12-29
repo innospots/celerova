@@ -13,6 +13,10 @@ import {
 import { OpenSourceTaskFallback } from '../src/frontend/components/OpenSourceTaskFallback';
 import { ProSummaryOrFallbackPanel } from '../src/frontend/components/ProSummaryOrFallbackPanel';
 import { TaskDetailShell } from '../src/frontend/components/TaskDetailShell';
+import { TaskBoardView } from '../src/frontend/components/TaskBoardView';
+import { TaskFieldsSettings } from '../src/frontend/components/TaskFieldsSettings';
+import { MilestonesView } from '../src/frontend/components/MilestonesView';
+import { NotificationCenterView } from '../src/frontend/components/NotificationCenterView';
 
 export const extensions = {
   components: {
@@ -27,6 +31,10 @@ export const extensions = {
     OpenSourceTaskFallback,
     ProSummaryOrFallbackPanel,
     TaskDetailShell,
+    TaskBoardView,
+    TaskFieldsSettings,
+    MilestonesView,
+    NotificationCenterView,
   },
   actions: {},
 };

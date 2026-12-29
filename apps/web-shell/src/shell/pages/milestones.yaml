@@ -1,0 +1,7 @@
+dsl: "1.0"
+page:
+  id: milestones
+  title: 里程碑
+
+body:
+  type: MilestonesView

@@ -1,0 +1,372 @@
+'use client';
+
+import { FieldDefinitionEditor, type FieldDefinitionDraft } from '@pactor-app/blocks';
+import { Badge, Button, Card, Checkbox, Empty, Input, Segmented } from '@pactor-app/ui/components';
+import { useCallback, useEffect, useState } from 'react';
+
+import { LabelDictionaryCard } from './LabelDictionaryCard';
+import {
+  draftToFieldPayload,
+  fieldApiToDraft,
+  type FieldApiRecord,
+  type FieldsFetcher,
+  type TypeBindingItem,
+} from '../field-dictionary-utils';
+
+export type { FieldsFetcher };
+
+const defaultFetcher: FieldsFetcher = (url, init) => fetch(url, init);
+
+const PRESET_TYPES = [
+  { id: 'Task', label: 'Task' },
+  { id: 'Feature', label: 'Feature' },
+  { id: 'Bug', label: 'Bug' },
+  { id: 'Test', label: 'Test' },
+  { id: 'Review', label: 'Review' },
+  { id: 'Request', label: 'Request' },
+];
+
+const QUICK_TYPES: Array<{ key: string; label: string; valueType: FieldDefinitionDraft['valueType']; cardinality: 'single' | 'multiple' }> = [
+  { key: 'enum-single', label: '单选', valueType: 'enum', cardinality: 'single' },
+  { key: 'enum-multiple', label: '多选', valueType: 'enum', cardinality: 'multiple' },
+  { key: 'text', label: '文本', valueType: 'text', cardinality: 'single' },
+  { key: 'number', label: '数字', valueType: 'number', cardinality: 'single' },
+  { key: 'date', label: '日期', valueType: 'date', cardinality: 'single' },
+  { key: 'user', label: '人员', valueType: 'user', cardinality: 'single' },
+];
+
+function newFieldId(): string {
+  return `fld_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function createDraft(valueType: FieldDefinitionDraft['valueType'], cardinality: 'single' | 'multiple'): FieldDefinitionDraft {
+  return {
+    fieldId: newFieldId(),
+    name: '',
+    description: '',
+    valueType,
+    cardinality,
+    capabilities: {
+      filter: true,
+      sort: true,
+      group: valueType === 'enum',
+      aggregate: valueType === 'number',
+      navigation: valueType === 'enum',
+    },
+    ...(valueType === 'enum'
+      ? {
+          options: [
+            { value: 'opt_a', label: '选项 A', active: true },
+            { value: 'opt_b', label: '选项 B', active: true },
+          ],
+        }
+      : {}),
+  };
+}
+
+async function parseJsonOrThrow(res: Response): Promise<Record<string, unknown>> {
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new Error(String(body.reason ?? body.error ?? `HTTP ${res.status}`));
+  }
+  return body;
+}
+
+export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
+  const fetcher = props?.fetcher ?? defaultFetcher;
+  const [fields, setFields] = useState<FieldApiRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState('');
+  const [listError, setListError] = useState('');
+  const [draft, setDraft] = useState<FieldDefinitionDraft | null>(null);
+  const [editingExisting, setEditingExisting] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
+
+  const [bindingTypeId, setBindingTypeId] = useState('Task');
+  const [bindings, setBindings] = useState<TypeBindingItem[]>([]);
+  const [bindingOverrides, setBindingOverrides] = useState<Record<string, { enabled?: boolean; required?: boolean }>>({});
+  const [bindingNotice, setBindingNotice] = useState('');
+
+  const loadFields = useCallback(async () => {
+    const res = await fetcher('/api/v1/fields?includeArchived=true');
+    const body = await parseJsonOrThrow(res);
+    const list = Array.isArray(body.fields) ? (body.fields as FieldApiRecord[]) : [];
+    setFields(list);
+  }, [fetcher]);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    fetcher('/api/v1/fields?includeArchived=true')
+      .then((res) => parseJsonOrThrow(res))
+      .then((body) => {
+        if (!alive) return;
+        setFields(Array.isArray(body.fields) ? (body.fields as FieldApiRecord[]) : []);
+        setListError('');
+      })
+      .catch((err: unknown) => {
+        if (alive) setListError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fetcher]);
+
+  useEffect(() => {
+    let alive = true;
+    fetcher(`/api/v1/task-types/${encodeURIComponent(bindingTypeId)}/fields`)
+      .then((res) => parseJsonOrThrow(res))
+      .then((body) => {
+        if (!alive) return;
+        setBindings(Array.isArray(body.bindings) ? (body.bindings as TypeBindingItem[]) : []);
+        setBindingOverrides({});
+      })
+      .catch((err: unknown) => {
+        if (alive) setBindingNotice(`加载绑定失败：${err instanceof Error ? err.message : String(err)}`);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [bindingTypeId, fetcher]);
+
+  const startNewDraft = (valueType: FieldDefinitionDraft['valueType'], cardinality: 'single' | 'multiple') => {
+    setEditingExisting(false);
+    setKeyInput('');
+    setDraft(createDraft(valueType, cardinality));
+    setNotice('');
+  };
+
+  const handleSaveDraft = async (value: FieldDefinitionDraft) => {
+    if (editingExisting) {
+      const existing = fields.find((f) => f.fieldId === value.fieldId);
+      const res = await fetcher(`/api/v1/fields/${encodeURIComponent(value.fieldId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...draftToFieldPayload(value), expectedVersion: existing?.version }),
+      });
+      const body = await parseJsonOrThrow(res);
+      const saved = body.field as FieldApiRecord | undefined;
+      if (saved) {
+        setDraft(fieldApiToDraft(saved));
+        setKeyInput(saved.key ?? '');
+      }
+    } else {
+      const res = await fetcher('/api/v1/fields', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...draftToFieldPayload(value),
+          fieldId: value.fieldId,
+          key: keyInput.trim() || value.fieldId,
+        }),
+      });
+      const body = await parseJsonOrThrow(res);
+      const saved = body.field as FieldApiRecord | undefined;
+      if (saved) {
+        setDraft(fieldApiToDraft(saved));
+        setEditingExisting(true);
+        setKeyInput(saved.key ?? '');
+      }
+    }
+    await loadFields();
+    setNotice('属性已保存');
+  };
+
+  const toggleLifecycle = async (field: FieldApiRecord) => {
+    const nextLifecycle = field.lifecycle === 'archived' ? 'active' : 'archived';
+    try {
+      const res = await fetcher(`/api/v1/fields/${encodeURIComponent(field.fieldId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lifecycle: nextLifecycle, expectedVersion: field.version }),
+      });
+      await parseJsonOrThrow(res);
+      await loadFields();
+      setNotice(nextLifecycle === 'archived' ? '属性已归档' : '属性已恢复');
+    } catch (err) {
+      setListError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const activeFields = fields.filter((f) => f.lifecycle !== 'archived');
+  const lockedValues = editingExisting
+    ? (fields.find((f) => f.fieldId === draft?.fieldId)?.options ?? []).map((o) => o.value)
+    : undefined;
+
+  const isEnabled = (fieldId: string) =>
+    bindingOverrides[fieldId]?.enabled ?? bindings.some((b) => b.fieldId === fieldId);
+  const isRequired = (fieldId: string) =>
+    bindingOverrides[fieldId]?.required ?? bindings.find((b) => b.fieldId === fieldId)?.required ?? false;
+
+  const handleSaveBindings = async () => {
+    try {
+      const nextBindings = activeFields
+        .filter((f) => isEnabled(f.fieldId))
+        .map((f, index) => ({ fieldId: f.fieldId, required: isRequired(f.fieldId), sortOrder: (index + 1) * 10 }));
+      const res = await fetcher(`/api/v1/task-types/${encodeURIComponent(bindingTypeId)}/fields`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bindings: nextBindings }),
+      });
+      await parseJsonOrThrow(res);
+      setBindings(nextBindings);
+      setBindingOverrides({});
+      setBindingNotice('类型绑定已保存');
+    } catch (err) {
+      setBindingNotice(`保存失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  return (
+    <div data-testid="task-fields-settings" style={{ display: 'grid', gap: 16 }}>
+      <Card
+        title="任务属性字典"
+        description="一次定义，多类型复用；已有字段的数据类型与选项值锁定，枚举停用不影响历史值回显。"
+        extra={
+          <Button text="新增属性" variant="primary" onClick={() => startNewDraft('text', 'single')} />
+        }
+      >
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>常用类型：</span>
+            {QUICK_TYPES.map((q) => (
+              <span key={q.key} data-quick-type={q.key}>
+                <Button text={q.label} onClick={() => startNewDraft(q.valueType, q.cardinality)} />
+              </span>
+            ))}
+          </div>
+
+          {notice && <div role="status" style={{ fontSize: 13 }}>{notice}</div>}
+          {listError && <div role="alert" style={{ fontSize: 13, color: 'var(--destructive, #dc2626)' }}>{listError}</div>}
+
+          {loading ? (
+            <div>加载中…</div>
+          ) : fields.length === 0 ? (
+            <Empty title="尚未定义自定义属性" description="点击上方类型卡片快速创建。" />
+          ) : (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {fields.map((f) => (
+                <div
+                  key={f.fieldId}
+                  data-field-row={f.fieldId}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px' }}
+                >
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 14 }}>{f.label}</strong>
+                    <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--muted-foreground)' }}>{f.key || f.fieldId}</span>
+                    <Badge text={`${f.valueType}${f.cardinality === 'multiple' ? '（多值）' : ''}`} variant="outline" />
+                    <Badge text={f.lifecycle === 'archived' ? '已归档' : '启用中'} variant={f.lifecycle === 'archived' ? 'secondary' : 'default'} />
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <Button
+                      text="编辑"
+                      onClick={() => {
+                        setEditingExisting(true);
+                        setDraft(fieldApiToDraft(f));
+                        setKeyInput(f.key ?? '');
+                        setNotice('');
+                      }}
+                    />
+                    <Button
+                      text={f.lifecycle === 'archived' ? '恢复' : '归档'}
+                      onClick={() => void toggleLifecycle(f)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {draft && (
+        <Card title={editingExisting ? `编辑属性：${draft.name}` : '新建属性'}>
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <label htmlFor="field-key-input">语义键（key）</label>
+              <Input
+                id="field-key-input"
+                ariaLabel="field-key"
+                value={keyInput}
+                disabled={editingExisting}
+                placeholder="默认与字段 ID 相同"
+                onChange={setKeyInput}
+              />
+            </div>
+            <FieldDefinitionEditor
+              value={draft}
+              onChange={(next) => setDraft(next)}
+              onSave={handleSaveDraft}
+              lockValueType={editingExisting}
+              lockedValues={lockedValues}
+              onSaved={() => {
+                void loadFields();
+              }}
+            />
+          </div>
+        </Card>
+      )}
+
+      <Card
+        title="类型字段绑定"
+        description="勾选属性并保存后，该任务类型仅可写入这些属性；未启用任何绑定的类型默认允许使用全部启用中的属性。"
+        extra={
+          <Button text="保存类型绑定" variant="primary" onClick={() => void handleSaveBindings()} />
+        }
+      >
+        <div data-testid="type-bindings-card" style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 14 }}>适用任务类型</span>
+            <div data-testid="binding-type-selector">
+              <Segmented
+                options={PRESET_TYPES.map((t) => ({ label: t.label, value: t.id }))}
+                value={bindingTypeId}
+                onChange={(v) => {
+                  setBindingNotice('');
+                  setBindingTypeId(String(v));
+                }}
+              />
+            </div>
+          </div>
+          {activeFields.length === 0 ? (
+            <div style={{ fontSize: 13 }}>当前没有启用中的自定义属性。</div>
+          ) : (
+            <div style={{ display: 'grid', gap: 6 }}>
+              {activeFields.map((f) => (
+                <div key={f.fieldId} style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Checkbox
+                    label={`启用 ${f.label}`}
+                    value={isEnabled(f.fieldId)}
+                    onChange={(checked) =>
+                      setBindingOverrides((prev) => ({
+                        ...prev,
+                        [f.fieldId]: { ...prev[f.fieldId], enabled: checked },
+                      }))
+                    }
+                  />
+                  <Checkbox
+                    label={`必填 ${f.label}`}
+                    value={isEnabled(f.fieldId) && isRequired(f.fieldId)}
+                    disabled={!isEnabled(f.fieldId)}
+                    onChange={(checked) =>
+                      setBindingOverrides((prev) => ({
+                        ...prev,
+                        [f.fieldId]: { ...prev[f.fieldId], required: checked },
+                      }))
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          {bindingNotice && <div role="status" style={{ fontSize: 13 }}>{bindingNotice}</div>}
+        </div>
+      </Card>
+
+      <LabelDictionaryCard fetcher={fetcher} />
+    </div>
+  );
+}

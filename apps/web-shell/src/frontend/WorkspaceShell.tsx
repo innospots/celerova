@@ -3,6 +3,11 @@
 import { AppShell, PactorShellHost } from "@pactor-app/shell/client";
 
 import { moduleExtensions } from "@generated/pactor/client-registry";
+import { CelerovaNavigation } from "./CelerovaNavigation";
+
+const HOST_COMPONENTS = {
+  ShellNavigation: CelerovaNavigation,
+};
 
 /**
  * 工作区外壳：sitemap 模式（菜单/布局由 Pactor DSL 布局链承担）。
@@ -16,7 +21,11 @@ export function WorkspaceShell({ locale }: { locale: string }) {
       menu={{ mode: "sitemap" }}
       layout={{ variant: "side-fixed" }}
       renderSubApp={() => (
-        <PactorShellHost extensions={moduleExtensions} locale={locale} />
+        <PactorShellHost
+          extensions={moduleExtensions}
+          components={HOST_COMPONENTS}
+          locale={locale}
+        />
       )}
     />
   );

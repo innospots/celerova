@@ -1,0 +1,79 @@
+dsl: "1.0"
+page:
+  id: workspace
+  title: 工作台
+
+dataSources:
+  activeTasks:
+    type: http
+    autoLoad: true
+    request:
+      method: POST
+      url: /api/tasks/query
+      body:
+        limit: 20
+        filter:
+          kind: cond
+          fieldId: statusCategory
+          op: in
+          value: [todo, active]
+  reviewTasks:
+    type: http
+    autoLoad: true
+    request:
+      method: POST
+      url: /api/tasks/query
+      body:
+        limit: 20
+        filter:
+          kind: cond
+          fieldId: statusCategory
+          op: eq
+          value: review
+
+body:
+  type: Page
+  props: { title: 工作台 }
+  children:
+    - type: Flex
+      props: { direction: horizontal, gap: 12, wrap: true }
+      children:
+        - type: Button
+          props: { text: 进入任务视图, variant: primary }
+          events:
+            onClick:
+              - action: navigate
+                params: { to: /tasks/board }
+        - type: Button
+          props: { text: 查看项目, variant: default }
+          events:
+            onClick:
+              - action: navigate
+                params: { to: /projects }
+    - type: Card
+      props: { title: 今日待办与进行中 }
+      children:
+        - type: Table
+          props:
+            dataSource: ${data.activeTasks.rows}
+            loading: ${dataStatus.activeTasks.loading}
+            pagination: { pageSize: 10 }
+            columns:
+              - { title: 标题, dataIndex: title }
+              - { title: 状态类别, dataIndex: statusCategory }
+              - { title: 优先级, dataIndex: priority }
+              - { title: 负责人, dataIndex: assigneeId }
+              - { title: 截止日期, dataIndex: dueDate }
+              - { title: 预计工作量, dataIndex: estimate }
+    - type: Card
+      props: { title: 待审核 }
+      children:
+        - type: Table
+          props:
+            dataSource: ${data.reviewTasks.rows}
+            loading: ${dataStatus.reviewTasks.loading}
+            pagination: { pageSize: 5 }
+            columns:
+              - { title: 标题, dataIndex: title }
+              - { title: 优先级, dataIndex: priority }
+              - { title: 截止日期, dataIndex: dueDate }

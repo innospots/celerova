@@ -1,44 +1,6 @@
 dsl: "1.0"
 page:
   id: board
-  title: 任务工作台
+  title: 任务视图
 body:
-  type: Flex
-  props:
-    direction: vertical
-    gap: 16
-  children:
-    - type: ProgressBreakdownCard
-      props:
-        title: Progress overview
-        scopeNotice: Module sample scope
-        totalLabel: 4 active items
-        completionRate: 0.5
-        segments:
-          - { key: done, label: Done, count: 2, colorToken: green }
-          - { key: active, label: Active, count: 1, colorToken: blue }
-          - { key: todo, label: Todo, count: 1, colorToken: gray }
-    - type: Kanban
-      props:
-        columns:
-          - { id: todo, name: Todo }
-          - { id: active, name: Active }
-          - { id: done, name: Done }
-        defaultCards:
-          - { id: demo-1, title: Sample card A, columnId: todo, priority: medium }
-          - { id: demo-2, title: Sample card B, columnId: active, priority: high }
-        editorMode: external
-    - type: DataGrid
-      props:
-        maxHeight: 360
-        defaultRows:
-          - { id: row-1, name: Item 1, owner: Alice }
-          - { id: row-2, name: Item 2, owner: Bob }
-        columns:
-          - { key: name, label: Name }
-          - { key: owner, label: Owner }
-    - type: ProSummaryOrFallbackPanel
-      props:
-        title: Pro summary with OSS fallback
-        completionRate: 0.5
-        forceFallback: false
+  type: TaskBoardView

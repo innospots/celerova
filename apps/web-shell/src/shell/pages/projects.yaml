@@ -1,0 +1,43 @@
+dsl: "1.0"
+page:
+  id: projects
+  title: 项目
+
+dataSources:
+  tasks:
+    type: http
+    autoLoad: true
+    request:
+      method: POST
+      url: /api/tasks/query
+      body:
+        limit: 100
+        sort:
+          - { fieldId: dueDate, direction: asc }
+
+body:
+  type: Page
+  props: { title: 项目 }
+  children:
+    - type: Button
+      props: { text: 打开多视图工作台, variant: primary }
+      events:
+        onClick:
+          - action: navigate
+            params: { to: /tasks/board }
+    - type: Card
+      props:
+        title: 默认工作区项目任务
+      children:
+        - type: Table
+          props:
+            dataSource: ${data.tasks.rows}
+            loading: ${dataStatus.tasks.loading}
+            pagination: { pageSize: 15 }
+            columns:
+              - { title: 标题, dataIndex: title }
+              - { title: 状态类别, dataIndex: statusCategory }
+              - { title: 优先级, dataIndex: priority }
+              - { title: 负责人, dataIndex: assigneeId }
+              - { title: 开始日期, dataIndex: startDate }
+              - { title: 截止日期, dataIndex: dueDate }

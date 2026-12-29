@@ -29,9 +29,10 @@ const nextConfig: NextConfig = withShell({
     "@pactor-pro/i18n",
     "@pactor-pro/license",
   ],
+  serverExternalPackages: ["better-sqlite3"],
   async redirects() {
     return [
-      { source: "/", destination: "/tasks/board", permanent: false },
+      { source: "/", destination: "/workspace", permanent: false },
     ];
   },
 });
