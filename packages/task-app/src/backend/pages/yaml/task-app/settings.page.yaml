@@ -3,33 +3,4 @@ page:
   id: settings
   title: 配置中心
 body:
-  type: Flex
-  props:
-    direction: vertical
-    gap: 16
-  children:
-    - type: TaskFieldsSettings
-    - type: StatusSchemeDesigner
-      props:
-        categories:
-          - { value: cat-plan, label: Planning }
-          - { value: cat-build, label: Execution }
-          - { value: cat-end, label: Closure }
-        defaultValue:
-          version: 1
-          defaultStatus: s1
-          statuses:
-            - { id: s1, name: Planned, category: cat-plan, initial: true, enabled: true }
-            - { id: s2, name: Building, category: cat-build, enabled: true }
-            - { id: s3, name: Closed, category: cat-end, terminal: true, enabled: true }
-          transitions:
-            - { from: s1, to: s2, enabled: true }
-            - { from: s2, to: s3, enabled: true }
-    - type: FieldAccessMatrix
-      props:
-        fields:
-          - { fieldId: fld_name, label: Name, group: base }
-          - { fieldId: fld_cost, label: Cost, group: finance, sensitive: true }
-        roles:
-          - { roleId: r_view, label: Viewer }
-          - { roleId: r_edit, label: Editor }
+  type: TaskSettingsView

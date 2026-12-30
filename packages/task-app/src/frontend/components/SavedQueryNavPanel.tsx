@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Checkbox, Empty, Input, Segmented } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Checkbox, Empty, Input, Message, Popconfirm, Segmented } from '@pactor-app/ui/components';
 import type { FilterAstNode, QuerySortItem } from '@celerova/task-core';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -205,7 +205,7 @@ export function SavedQueryNavPanel(props: {
   };
 
   return (
-    <div data-testid="saved-query-nav-panel">
+    <div data-testid="saved-query-nav-panel" className="tb-nav-sticky">
       <Card title="过滤标签与导航" description="保存筛选条件，固定常用维度与入口；仅筛选当前账号可见数据。">
         <div style={{ display: 'grid', gap: 12, marginTop: 4 }}>
           <div>
@@ -228,8 +228,8 @@ export function SavedQueryNavPanel(props: {
             </div>
           )}
 
-          {error && <div role="alert" style={{ fontSize: 12, color: 'var(--destructive, #dc2626)' }}>{error}</div>}
-          {notice && <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{notice}</div>}
+          {error ? <Message content={error} variant="error" /> : null}
+          {notice ? <Message content={notice} variant="success" /> : null}
 
           <div style={{ display: 'grid', gap: 6 }}>
             <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>快速固定维度</span>
@@ -242,7 +242,7 @@ export function SavedQueryNavPanel(props: {
           </div>
 
           <div style={{ display: 'grid', gap: 6 }}>
-            <strong style={{ fontSize: 13 }}>固定导航</strong>
+            <strong style={{ fontSize: 14 }}>固定导航</strong>
             <div data-testid="pinned-nav-list" style={{ display: 'grid', gap: 8 }}>
               {entries.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>暂无固定入口，可固定上方维度或保存筛选。</div>
@@ -283,7 +283,7 @@ export function SavedQueryNavPanel(props: {
           </div>
 
           <div style={{ display: 'grid', gap: 6, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
-            <strong style={{ fontSize: 13 }}>过滤标签库</strong>
+            <strong style={{ fontSize: 14 }}>过滤标签库</strong>
             <div data-testid="saved-query-list" style={{ display: 'grid', gap: 8 }}>
               {savedQueries.length === 0 ? (
                 <Empty title="暂无保存的过滤标签" />
@@ -295,11 +295,22 @@ export function SavedQueryNavPanel(props: {
                     {q.health && !q.health.valid && <Badge text="配置失效" variant="destructive" />}
                   </div>
                   {q.health && !q.health.valid && q.health.issues.length > 0 && (
-                    <div style={{ fontSize: 11, color: 'var(--muted-foreground)' }}>{q.health.issues.join('；')}</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{q.health.issues.join('；')}</div>
                   )}
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                     <Button text="固定" size="small" onClick={() => void pinSavedQuery(q.id)} />
-                    {q.canEdit && <Button text="删除" size="small" danger onClick={() => void deleteQuery(q)} />}
+                    {q.canEdit && (
+                      <Popconfirm
+                        title={`确认删除过滤标签「${q.name}」？`}
+                        description="删除后不可恢复，已固定到导航的对应入口也会一并清理。"
+                        confirmText="删除"
+                        cancelText="取消"
+                        danger
+                        onConfirm={() => void deleteQuery(q)}
+                      >
+                        <Button text="删除" size="small" danger />
+                      </Popconfirm>
+                    )}
                   </div>
                 </div>
               ))}

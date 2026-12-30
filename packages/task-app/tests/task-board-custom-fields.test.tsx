@@ -2,6 +2,7 @@
 import { __resetForTests } from '@pactor-pro/license';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
 
 import { TaskBoardView } from '../src/frontend/components/TaskBoardView';
 
@@ -89,6 +90,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  toastManager.close();
   vi.restoreAllMocks();
   window.history.pushState(null, '', '/');
 });
@@ -106,7 +108,7 @@ describe('TaskBoardView 任务深链', () => {
       return fetcher(url, init);
     };
     window.history.pushState(null, '', '/tasks/board?taskId=t-deep-only');
-    render(<TaskBoardView fetcher={wrapped} />);
+    render(<><Toaster /><TaskBoardView fetcher={wrapped} /></>);
     await screen.findByText('深链目标任务');
     await screen.findByTestId('detail-custom-fields');
   });
@@ -115,13 +117,17 @@ describe('TaskBoardView 任务深链', () => {
 describe('TaskBoardView 字段字典驱动的创建与详情自定义属性', () => {
   it('新建面板按类型绑定过滤自定义字段；提交 data 只包含已填写的自定义值', async () => {
     const { fetcher, calls } = makeBoardFetcher();
-    render(<TaskBoardView fetcher={fetcher} />);
+    render(<><Toaster /><TaskBoardView fetcher={fetcher} /></>);
 
     await screen.findByText('任务视图');
     fireEvent.click(within(screen.getByTestId('open-create-task')).getByRole('button'));
-    expect(screen.getByTestId('create-task-panel')).toBeTruthy();
+    expect(screen.getByTestId('create-task-dialog')).toBeTruthy();
+    expect(screen.getByTestId('create-task-panel').closest('[data-slot="dialog-content"]')).toBeTruthy();
+    expect(screen.getByTestId('task-board-view').contains(screen.getByTestId('create-task-panel'))).toBe(false);
 
-    fireEvent.click(within(screen.getByTestId('create-type-segmented')).getByText('Bug'));
+    const bugRadio = within(screen.getByTestId('create-type-segmented')).getByRole('radio', { name: 'Bug' });
+    fireEvent.click(bugRadio);
+    expect(bugRadio.getAttribute('aria-checked')).toBe('true');
     await waitFor(() => {
       expect(document.querySelector('[data-custom-field="fld_env"]')).not.toBeNull();
     });
@@ -134,6 +140,7 @@ describe('TaskBoardView 字段字典驱动的创建与详情自定义属性', ()
     fireEvent.click(screen.getByRole('button', { name: '创建任务' }));
 
     await screen.findByText('任务已创建');
+    await waitFor(() => expect(screen.queryByTestId('create-task-dialog')).toBeNull());
     const post = calls.find((c) => c.url === '/api/v1/tasks' && c.method === 'POST');
     expect(post).toBeTruthy();
     expect(post!.body).toMatchObject({ title: '面板新建的缺陷', typeId: 'Bug' });
@@ -142,7 +149,7 @@ describe('TaskBoardView 字段字典驱动的创建与详情自定义属性', ()
 
   it('详情展示适用自定义字段并 PATCH 仅提交被修改的键与 expectedVersion', async () => {
     const { fetcher, calls } = makeBoardFetcher();
-    render(<TaskBoardView fetcher={fetcher} />);
+    render(<><Toaster /><TaskBoardView fetcher={fetcher} /></>);
 
     const card = await waitFor(() => {
       const el = document.querySelector('[data-card-id="t-custom-1"]');

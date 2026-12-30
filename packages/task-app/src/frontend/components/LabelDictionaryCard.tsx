@@ -1,9 +1,11 @@
 'use client';
 
-import { Badge, Button, Card, Input, Segmented, Tag } from '@pactor-app/ui/components';
+import { Badge, Button, Card, HoverCard, Input, Message, RadioGroup, Tag } from '@pactor-app/ui/components';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
+import { LABEL_DOT_COLORS } from './label-colors';
 
 const defaultFetcher: FieldsFetcher = (url, init) => fetch(url, init);
 
@@ -15,15 +17,6 @@ const COLOR_OPTIONS = [
   { label: '琥珀', value: 'amber' },
   { label: '紫色', value: 'violet' },
 ];
-
-const DOT_COLORS: Record<string, string> = {
-  gray: '#64748b',
-  sky: '#0ea5e9',
-  rose: '#f43f5e',
-  green: '#10b981',
-  amber: '#f59e0b',
-  violet: '#8b5cf6',
-};
 
 interface LabelItem {
   id: string;
@@ -45,6 +38,7 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
   const [labels, setLabels] = useState<LabelItem[]>([]);
   const [name, setName] = useState('');
   const [colorToken, setColorToken] = useState('gray');
+  const [createOpen, setCreateOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -61,20 +55,27 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
     return () => { alive = false; };
   }, [load]);
 
-  const createNew = async () => {
+  const createNew = async (): Promise<boolean> => {
     setError('');
     setNotice('');
+    if (!name.trim()) {
+      setError('请输入标签名称');
+      return false;
+    }
     try {
       await readBody(await fetcher('/api/v1/labels', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, colorToken }),
+        body: JSON.stringify({ name: name.trim(), colorToken }),
       }));
       setName('');
+      setColorToken('gray');
       await load();
       setNotice('标签已创建');
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     }
   };
 
@@ -96,40 +97,100 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
   };
 
   return (
-    <Card
-      title="标签字典"
-      description="标签是任务的多值分类字段，可被筛选与分组，不授予额外权限；归档标签保留历史关联。"
-      extra={<Button text="新建标签" variant="primary" onClick={() => void createNew()} />}
-    >
-      <div style={{ display: 'grid', gap: 12 }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Input ariaLabel="新标签名称" value={name} placeholder="输入标签名称" onChange={setName} />
-          <Segmented options={COLOR_OPTIONS} value={colorToken} onChange={(v) => setColorToken(String(v))} />
+    <>
+      <Card
+        title="标签字典"
+        description="标签是任务的多值分类字段，可被筛选与分组，不授予额外权限；归档标签保留历史关联。"
+        extra={
+          <Button text="新建标签" variant="primary" onClick={() => { setError(''); setCreateOpen(true); }} />
+        }
+      >
+        <div style={{ display: 'grid', gap: 14, marginTop: 8 }}>
+          {error && !createOpen ? <Message content={error} variant="error" /> : null}
+          {notice ? <Message content={notice} variant="success" /> : null}
+
+          {labels.length === 0 ? (
+            <div className="field-draft-locked-note" style={{ justifyContent: 'flex-start' }}>
+              <span style={{ fontSize: 14, color: 'var(--muted-foreground)' }}>暂无标签，可点击右上角「新建标签」创建。</span>
+            </div>
+          ) : (
+            <div className="label-chip-list">
+              {labels.map((item) => (
+                <div key={item.id} data-label-row={item.id} className="label-chip-row">
+                  <HoverCard
+                    side="bottom"
+                    align="start"
+                    openDelay={250}
+                    content={(
+                      <div className="hc-body" data-testid={`label-hover-card-${item.id}`}>
+                        <div className="hc-head">
+                          <span className="hc-label-inline">
+                            <span className="label-dot" style={{ background: LABEL_DOT_COLORS[item.colorToken] ?? 'var(--muted-foreground)' }} aria-hidden="true" />
+                            <strong className="hc-title">{item.name}</strong>
+                          </span>
+                          <Tag text={item.lifecycle === 'archived' ? '已归档' : '启用中'} color={item.lifecycle === 'archived' ? 'default' : 'success'} />
+                        </div>
+                        <div className="hc-meta">{item.taskCount !== undefined ? `关联任务：${item.taskCount} 个` : '关联任务数未统计'}</div>
+                        <p className="hc-desc">标签仅用于任务分类与筛选，不授予额外权限。</p>
+                      </div>
+                    )}
+                  >
+                    <span className="label-chip-summary">
+                      <span className="label-dot" style={{ background: LABEL_DOT_COLORS[item.colorToken] ?? 'var(--muted-foreground)' }} aria-hidden="true" />
+                      <Tag text={item.name} color="info" />
+                      {item.lifecycle === 'archived' && <Badge text="已归档" variant="secondary" />}
+                      {item.taskCount !== undefined && <span className="label-count-text">{item.taskCount} 个任务</span>}
+                    </span>
+                  </HoverCard>
+                  <Button text={item.lifecycle === 'archived' ? '恢复' : '归档'} size="small" onClick={() => void toggleArchive(item)} />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
+      </Card>
 
-        {error && <div role="alert" style={{ fontSize: 13 }}>{error}</div>}
-        {notice && <div role="status" style={{ fontSize: 13 }}>{notice}</div>}
-
-        {labels.length === 0 ? (
-          <div style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>暂无标签，输入名称即可创建。</div>
-        ) : (
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {labels.map((item) => (
-              <div
-                key={item.id}
-                data-label-row={item.id}
-                style={{ display: 'flex', gap: 8, alignItems: 'center', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px' }}
-              >
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: DOT_COLORS[item.colorToken] ?? '#64748b' }} />
-                <Tag text={item.name} color="info" />
-                {item.lifecycle === 'archived' && <Badge text="已归档" variant="secondary" />}
-                {item.taskCount !== undefined && <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{item.taskCount} 任务</span>}
-                <Button text={item.lifecycle === 'archived' ? '恢复' : '归档'} size="small" onClick={() => void toggleArchive(item)} />
-              </div>
-            ))}
+      <Dialog open={createOpen} onOpenChange={(open: boolean) => { if (!open) setCreateOpen(false); }}>
+        <DialogContent data-testid="label-create-dialog" className="label-create-dialog sm:max-w-xl" closeLabel="关闭弹窗">
+          <DialogHeader>
+            <DialogTitle>新建标签</DialogTitle>
+          </DialogHeader>
+          <div className="label-dialog-form">
+            <div className="ms-field">
+              <label className="ms-label" htmlFor="label-new-name">标签名称<span className="ms-required">*</span></label>
+              <Input
+                id="label-new-name"
+                ariaLabel="新标签名称"
+                size="middle"
+                value={name}
+                placeholder="输入标签名称，如：紧急修复"
+                onChange={setName}
+                onSearch={() => void createNew().then((ok) => { if (ok) setCreateOpen(false); })}
+              />
+            </div>
+            <div className="ms-field">
+              <span className="ms-label">标签颜色</span>
+              <RadioGroup
+                aria-label="标签颜色"
+                direction="horizontal"
+                options={COLOR_OPTIONS}
+                value={colorToken}
+                onChange={(v) => setColorToken(String(v))}
+              />
+            </div>
+            {error ? <Message content={error} variant="error" /> : null}
           </div>
-        )}
-      </div>
-    </Card>
+          <DialogFooter>
+            <Button text="取消" size="middle" onClick={() => setCreateOpen(false)} />
+            <Button
+              text="确认新建"
+              size="middle"
+              variant="primary"
+              onClick={() => void createNew().then((ok) => { if (ok) setCreateOpen(false); })}
+            />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

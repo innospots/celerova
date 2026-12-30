@@ -14,14 +14,14 @@ import {
   type NavigationItem,
 } from '@pactor-app/ui/ui';
 import { usePathname, useRouter } from 'next/navigation';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const DOCK_PRIMARY_NAVIGATION: NavigationConfig = {
   layout: 'rail',
   rail: {
     variant: 'dock',
     item: { display: 'icon', direction: 'horizontal' },
-    dock: { align: 'center', offset: 12, padding: 10, gap: 6, maxHeight: '90%' },
+    dock: { align: 'center', offset: 0, padding: 0, gap: 12, maxHeight: '100%' },
   },
   interaction: {
     trigger: 'click',
@@ -89,6 +89,20 @@ export function CelerovaNavigation({
   const pathname = usePathname();
   const router = useRouter();
   const { navigation: appearanceNavigation } = useShellAppearance();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/v1/notifications?unreadOnly=true&limit=1')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { counts?: { all?: { unread?: number } } } | null) => {
+        if (alive && data) setUnreadCount(Number(data.counts?.all?.unread ?? 0));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [pathname]);
 
   const navigation = useMemo<NavigationConfig>(
     () => ({
@@ -105,30 +119,23 @@ export function CelerovaNavigation({
 
   const header = useMemo(
     () => (
-      <div
-        title="Celerova"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2px 0',
-        }}
-      >
+      <div title="Celerova" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <span
           style={{
-            width: 32,
-            height: 32,
-            borderRadius: 9,
+            width: 42,
+            height: 42,
+            borderRadius: 14,
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             background: 'var(--primary)',
             color: 'var(--primary-foreground)',
-            fontWeight: 700,
-            fontSize: 15,
+            boxShadow: '0 4px 12px color-mix(in srgb, var(--foreground) 14%, transparent)',
           }}
         >
-          C
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2c.65 5.6 4.4 9.35 10 10-5.6.65-9.35 4.4-10 10-.65-5.6-4.4-9.35-10-10 5.6-.65 9.35-4.4 10-10z" />
+          </svg>
           <span className="sr-only">Celerova</span>
         </span>
       </div>
@@ -149,7 +156,7 @@ export function CelerovaNavigation({
           { label: '外观与主题', value: '/settings/themes', icon: 'palette' },
           { label: '配置中心', value: '/tasks/settings', icon: 'settings' },
         ]}
-        showName
+        showName={false}
         side="right"
         align="end"
         onSelect={(value: string) => router.push(value)}
@@ -172,7 +179,27 @@ export function CelerovaNavigation({
       onNavigate={({ route }) => {
         if (route && route !== pathname) router.push(route);
       }}
-      renderIcon={(name) => <Icon name={name} />}
+      renderIcon={(name) => (
+        <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={name} />
+          {name === 'inbox' && unreadCount > 0 ? (
+            <span
+              className="nav-unread-dot"
+              title={`${unreadCount} 条未读消息`}
+              style={{
+                position: 'absolute',
+                top: -4,
+                right: -5,
+                width: 8,
+                height: 8,
+                borderRadius: 999,
+                background: 'var(--tone-violet, #8c67f2)',
+                boxShadow: '0 0 0 2px var(--card)',
+              }}
+            />
+          ) : null}
+        </span>
+      )}
     >
       <NavigationRoot header={header} footer={footer} />
     </NavigationProvider>

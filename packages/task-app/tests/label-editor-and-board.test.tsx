@@ -2,6 +2,7 @@
 import { __resetForTests } from '@pactor-pro/license';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
 
 import { LabelDictionaryCard } from '../src/frontend/components/LabelDictionaryCard';
 import { TaskBoardView } from '../src/frontend/components/TaskBoardView';
@@ -119,6 +120,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  toastManager.close();
   vi.restoreAllMocks();
   window.history.pushState(null, '', '/');
 });
@@ -126,14 +128,24 @@ afterEach(() => {
 describe('LabelDictionaryCard 与看板标签/执行信息编辑', () => {
   it('LabelDictionaryCard 创建标签与归档切换（Pactor 组件）', async () => {
     const { fetcher, calls } = makeLabelBoardFetcher();
-    render(<LabelDictionaryCard fetcher={fetcher} />);
+    render(<><Toaster /><LabelDictionaryCard fetcher={fetcher} /></>);
     await waitFor(() => expect(screen.getByText('Bug标签')).toBeTruthy());
 
-    fireEvent.change(screen.getByLabelText('新标签名称'), { target: { value: '性能优化' } });
     fireEvent.click(screen.getByRole('button', { name: '新建标签' }));
+    const createDialog = await screen.findByTestId('label-create-dialog');
+    expect(createDialog.getAttribute('data-slot')).toBe('dialog-content');
+    fireEvent.change(within(createDialog).getByLabelText('新标签名称'), { target: { value: '性能优化' } });
+    const radioGroup = createDialog.querySelector('[role="radiogroup"]') as HTMLElement;
+    expect(radioGroup).toBeTruthy();
+    expect(radioGroup.className).toContain('flex-wrap');
+    expect(within(createDialog).getByText('标签颜色', { selector: '.ms-label' })).toBeTruthy();
+    const blueRadio = within(createDialog).getByRole('radio', { name: '蓝色' });
+    fireEvent.click(blueRadio);
+    fireEvent.click(within(createDialog).getByRole('button', { name: '确认新建' }));
     await screen.findByText('性能优化');
+    await waitFor(() => expect(screen.queryByTestId('label-create-dialog')).toBeNull());
     const post = calls.find((c) => c.url === '/api/v1/labels' && c.method === 'POST');
-    expect(post?.body).toMatchObject({ name: '性能优化' });
+    expect(post?.body).toMatchObject({ name: '性能优化', colorToken: 'sky' });
 
     const newRow = document.querySelector('[data-label-row="lbl-new-2"]') as HTMLElement;
     fireEvent.click(within(newRow).getByRole('button', { name: '归档' }));
@@ -142,7 +154,7 @@ describe('LabelDictionaryCard 与看板标签/执行信息编辑', () => {
 
   it('看板卡片显示彩色标签名、标签筛选过滤、详情标签勾选保存与快捷新建、执行优先级编辑保存', async () => {
     const { fetcher, calls } = makeLabelBoardFetcher();
-    render(<TaskBoardView fetcher={fetcher} />);
+    render(<><Toaster /><TaskBoardView fetcher={fetcher} /></>);
 
     await waitFor(() => {
       const card = document.querySelector('[data-card-id="t-1"]');
@@ -187,5 +199,39 @@ describe('LabelDictionaryCard 与看板标签/执行信息编辑', () => {
     await screen.findByText('执行信息已保存');
     const patch = calls.find((c) => c.method === 'PATCH' && c.url === '/api/v1/tasks/t-1');
     expect(patch?.body).toMatchObject({ patch: { priority: 'high' } });
+  });
+
+  it('任务视图标题与预设/标签筛选合并为顶部 header，其余内容放在 header 下方', async () => {
+    const { fetcher } = makeLabelBoardFetcher();
+    render(<><Toaster /><TaskBoardView fetcher={fetcher} /></>);
+
+    await screen.findByTestId('label-filter-segmented');
+    const root = screen.getByTestId('task-board-view');
+    const header = screen.getByTestId('task-board-header');
+
+    expect(header.tagName).toBe('HEADER');
+    expect(header.classList.contains('app-sticky-head')).toBe(true);
+    expect(header.parentElement).toBe(root);
+    expect(within(header).getByRole('heading', { name: '任务视图' })).toBeTruthy();
+    expect(within(header).getByTestId('open-create-task')).toBeTruthy();
+    expect(header.querySelector('[data-testid="label-filter-segmented"]')).toBeNull();
+    expect(header.textContent).not.toContain('过滤标签与导航');
+    expect(header.textContent).not.toContain('当前视图进度');
+
+    const filters = screen.getByTestId('task-board-filters');
+    expect(filters.previousElementSibling).toBe(header);
+    expect(within(filters).getByTestId('agent-view-tab')).toBeTruthy();
+    expect(within(filters).getByTestId('label-filter-segmented')).toBeTruthy();
+    expect(within(filters).getByRole('button', { name: '按标签汇总' })).toBeTruthy();
+
+    const body = screen.getByTestId('task-board-body');
+    expect(body.parentElement).toBe(root);
+    expect(body.previousElementSibling).toBe(filters);
+    expect(within(body).getByTestId('saved-query-nav-panel').classList.contains('tb-nav-sticky')).toBe(true);
+    const statusBoard = document.querySelector('.ledger-status-board') as HTMLElement;
+    expect(statusBoard).toBeTruthy();
+    expect(statusBoard.querySelector('.pactor-agent-kanban__col-new-btn')).toBeNull();
+    expect(statusBoard.querySelector('.pactor-agent-kanban__col-add')).toBeNull();
+    expect(body.textContent).toContain('当前视图进度');
   });
 });

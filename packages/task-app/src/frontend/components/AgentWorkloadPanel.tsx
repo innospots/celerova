@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Segmented, Statistic, Tag } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Message, Segmented, Statistic, Tag } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -152,8 +152,8 @@ export function AgentWorkloadPanel(props: {
   return (
     <Card title="Agent 正在执行" description="按 Bot 维度汇总当前执行负载与等待人工状态；Run 与任务业务状态分离，可一键接管异常执行。">
       <div style={{ display: 'grid', gap: 14, marginTop: 8 }}>
-        {error && <div role="alert" style={{ fontSize: 13, color: 'var(--destructive, #dc2626)' }}>{error}</div>}
-        {notice && <div data-testid="workload-notice" style={{ fontSize: 12 }}>{notice}</div>}
+        {error ? <Message content={error} variant="error" /> : null}
+        {notice ? <Message content={notice} variant="success" /> : null}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
           <div data-metric="runningCount" style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10 }}>
@@ -210,7 +210,7 @@ export function AgentWorkloadPanel(props: {
         )}
 
         {filtered.length === 0 ? (
-          <div style={{ fontSize: 13, opacity: 0.75 }}>当前分类下没有执行 Run</div>
+          <div style={{ fontSize: 14, opacity: 0.75 }}>当前分类下没有执行 Run</div>
         ) : (
           <div style={{ display: 'grid', gap: 8 }}>
             {filtered.map((r) => (

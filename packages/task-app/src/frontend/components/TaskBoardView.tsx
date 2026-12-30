@@ -13,7 +13,8 @@ import {
 } from '@celerova/task-core';
 import { coerceFieldValue } from '@celerova/task-core';
 import { MetaFieldInput } from '@pactor-app/blocks';
-import { Button, Checkbox, Input, Segmented } from '@pactor-app/ui/components';
+import { Button, Checkbox, Input, Message, RadioGroup, Segmented } from '@pactor-app/ui/components';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
 import {
   DataGrid,
   Kanban,
@@ -31,6 +32,7 @@ import { TaskReviewPanel } from './TaskReviewPanel';
 import { TaskRelationsPanel } from './TaskRelationsPanel';
 import { TaskRunsPanel } from './TaskRunsPanel';
 import { AgentWorkloadPanel } from './AgentWorkloadPanel';
+import { labelColorTokenToKanbanTone } from './label-colors';
 import { SavedQueryNavPanel, type AppliedSavedSpec } from './SavedQueryNavPanel';
 import { combineFilters } from '../saved-query-utils';
 import {
@@ -115,17 +117,8 @@ interface LabelOption {
 }
 
 type KanbanLabelDef = NonNullable<KanbanProps['labels']>[number];
-type KanbanLabelTone = NonNullable<KanbanLabelDef['tone']>;
 
-const LABEL_TONES: Record<string, KanbanLabelTone> = {
-  sky: 'sky',
-  teal: 'teal',
-  violet: 'violet',
-  amber: 'amber',
-  rose: 'rose',
-  green: 'green',
-  orchid: 'orchid',
-};
+
 
 const defaultFetcher: FieldsFetcher = (url, init) => fetch(url, init);
 
@@ -162,6 +155,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
   const [rawById, setRawById] = useState<Record<string, Record<string, unknown>>>({});
   const [summary, setSummary] = useState<ProgressSummary | null>(null);
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
   const [deepLinkTargetId] = useState<string | null>(() =>
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('taskId') : null,
   );
@@ -228,7 +222,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       const result = await fetchTaskSnapshot(fetcher, extraFilter, appliedSort);
       applyResult(result);
     } catch (err) {
-      setNotice(`查询失败：${err instanceof Error ? err.message : String(err)}`);
+      setError(`查询失败：${err instanceof Error ? err.message : String(err)}`);
     }
   }, [fetcher, extraFilter, appliedSort, applyResult]);
 
@@ -239,7 +233,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
         if (alive) applyResult(result);
       })
       .catch((err: unknown) => {
-        if (alive) setNotice(`查询失败：${err instanceof Error ? err.message : String(err)}`);
+        if (alive) setError(`查询失败：${err instanceof Error ? err.message : String(err)}`);
       });
     return () => {
       alive = false;
@@ -287,11 +281,11 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
           setDeepLinkRaw(body.task);
           setDeepLinkTask(rowToTaskViewModel(body.task));
         } else {
-          setNotice('目标任务不存在或当前身份无权访问');
+          setError('目标任务不存在或当前身份无权访问');
         }
       })
       .catch(() => {
-        if (alive) setNotice('目标任务加载失败');
+        if (alive) setError('目标任务加载失败');
       });
     return () => {
       alive = false;
@@ -384,8 +378,9 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
     try {
       await base(event);
       setNotice('');
+      setError('');
     } catch (err) {
-      setNotice(`状态命令被拒绝，已回滚卡片：${err instanceof Error ? err.message : String(err)}`);
+      setError(`状态命令被拒绝，已回滚卡片：${err instanceof Error ? err.message : String(err)}`);
       throw err;
     } finally {
       await reloadRef.current();
@@ -402,7 +397,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
     () =>
       allLabels
         .filter((l) => l.lifecycle !== 'archived')
-        .map((l): KanbanLabelDef => ({ id: l.id, name: l.name, ...(LABEL_TONES[l.colorToken] ? { tone: LABEL_TONES[l.colorToken] } : {}) })),
+        .map((l): KanbanLabelDef => ({ id: l.id, name: l.name, tone: labelColorTokenToKanbanTone(l.colorToken) })),
     [allLabels],
   );
   const activeLabelChoices = useMemo(
@@ -497,6 +492,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       return;
     }
     setSavingCustom(true);
+    setError('');
     try {
       const res = await fetcher(`/api/v1/tasks/${encodeURIComponent(String(selectedRaw.id))}`, {
         method: 'PATCH',
@@ -508,7 +504,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       });
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
-        setNotice(`保存自定义属性失败：${String(body.reason ?? body.error ?? res.status)}`);
+        setError(`保存自定义属性失败：${String(body.reason ?? body.error ?? res.status)}`);
         if (res.status === 409) await reload();
         return;
       }
@@ -516,7 +512,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       await reload();
       setNotice('自定义属性已保存');
     } catch (err) {
-      setNotice(`保存自定义属性失败：${err instanceof Error ? err.message : String(err)}`);
+      setError(`保存自定义属性失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setSavingCustom(false);
     }
@@ -550,6 +546,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       return;
     }
     setSavingCore(true);
+    setError('');
     try {
       const res = await fetcher(`/api/v1/tasks/${encodeURIComponent(String(selectedRaw.id))}`, {
         method: 'PATCH',
@@ -558,7 +555,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       });
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
-        setNotice(`保存执行信息失败：${String(body.reason ?? body.error ?? res.status)}`);
+        setError(`保存执行信息失败：${String(body.reason ?? body.error ?? res.status)}`);
         if (res.status === 409) await reload();
         return;
       }
@@ -566,7 +563,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       await reload();
       setNotice('执行信息已保存');
     } catch (err) {
-      setNotice(`保存执行信息失败：${err instanceof Error ? err.message : String(err)}`);
+      setError(`保存执行信息失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setSavingCore(false);
     }
@@ -575,6 +572,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
   const handleSaveLabels = async (overrideIds?: string[], successText = '标签已保存') => {
     if (!selectedRaw || savingLabels) return;
     setSavingLabels(true);
+    setError('');
     try {
       const res = await fetcher(`/api/v1/tasks/${encodeURIComponent(String(selectedRaw.id))}/labels`, {
         method: 'PUT',
@@ -583,7 +581,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       });
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
-        setNotice(`保存标签失败：${String(body.reason ?? body.error ?? res.status)}`);
+        setError(`保存标签失败：${String(body.reason ?? body.error ?? res.status)}`);
         if (res.status === 409) await reload();
         return;
       }
@@ -591,7 +589,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       await reload();
       setNotice(successText);
     } catch (err) {
-      setNotice(`保存标签失败：${err instanceof Error ? err.message : String(err)}`);
+      setError(`保存标签失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setSavingLabels(false);
     }
@@ -609,30 +607,46 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
       });
       const body = (await res.json().catch(() => ({}))) as { label?: { id?: string }; reason?: string; error?: string };
       if (!res.ok || !body.label?.id) {
-        setNotice(`新建标签失败：${String(body.reason ?? body.error ?? res.status)}`);
+        setError(`新建标签失败：${String(body.reason ?? body.error ?? res.status)}`);
         return;
       }
       setSavingLabels(false);
       await handleSaveLabels([...labelDraft, body.label.id], '标签已添加');
       setNewLabelName('');
     } catch (err) {
-      setNotice(`新建标签失败：${err instanceof Error ? err.message : String(err)}`);
+      setError(`新建标签失败：${err instanceof Error ? err.message : String(err)}`);
       setSavingLabels(false);
     }
   };
 
   return (
     <ProI18nProvider locale="zh-CN">
-      <div data-testid="task-board-view" style={{ display: 'grid', gridTemplateColumns: '270px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
-        <SavedQueryNavPanel activeFilter={extraFilter} activeSort={appliedSort} onApplySpec={handleApplySaved} fetcher={fetcher} />
-        <div style={{ display: 'grid', gap: 16, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+      <div data-testid="task-board-view" className="tb-page">
+        <header data-testid="task-board-header" className="ledger-page-head app-sticky-head">
+          <h1 className="ledger-page-title">任务视图</h1>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button text="刷新" size="small" variant="text" onClick={() => void reload()} />
+            <span data-testid="open-create-task">
+              <Button
+                text="新建任务"
+                variant="primary"
+                size="small"
+                onClick={() => {
+                  setCreateError('');
+                  setShowCreate(true);
+                }}
+              />
+            </span>
+          </div>
+        </header>
+
+        <section data-testid="task-board-filters" className="ledger-soft-panel app-filter-block" aria-label="任务视图筛选">
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <h1 style={{ margin: 0, fontSize: 20, marginRight: 12 }}>任务视图</h1>
             {SAVED_QUERIES.map((item) => (
               <Button
                 key={item.key}
                 text={item.label}
+                size="small"
                 variant={viewMode === 'board' && savedQuery === item.key ? 'primary' : 'default'}
                 onClick={() => { setViewMode('board'); setSavedQuery(item.key); setAppliedSavedSpec(null); }}
               />
@@ -640,41 +654,35 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
             <span data-testid="agent-view-tab">
               <Button
                 text="Agent 正在执行"
+                size="small"
                 variant={viewMode === 'agent' ? 'primary' : 'default'}
                 onClick={() => setViewMode('agent')}
               />
             </span>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <span data-testid="open-create-task">
-              <Button
-                text="新建任务"
-                variant="primary"
-                onClick={() => {
-                  setShowCreate((prev) => !prev);
-                  setCreateError('');
-                }}
-              />
-            </span>
-            <Button text="刷新" onClick={() => void reload()} />
-          </div>
-        </div>
 
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>标签筛选</span>
-          <div data-testid="label-filter-segmented">
-            <Segmented
-              options={[{ label: '全部标签', value: '' }, { label: '未设置', value: '__empty__' }, ...allLabels.filter((l) => l.lifecycle !== 'archived').map((l) => ({ label: l.name, value: l.id }))]}
-              value={selectedLabelValue}
-              onChange={(v) => setSelectedLabelValue(String(v))}
-            />
+          <div className="app-filter-divider" />
+
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 14, color: 'var(--muted-foreground)' }}>标签筛选</span>
+            <div data-testid="label-filter-segmented">
+              <Segmented
+                options={[{ label: '全部标签', value: '' }, { label: '未设置', value: '__empty__' }, ...allLabels.filter((l) => l.lifecycle !== 'archived').map((l) => ({ label: l.name, value: l.id }))]}
+                value={selectedLabelValue}
+                onChange={(v) => setSelectedLabelValue(String(v))}
+              />
+            </div>
+            <Button text={showLabelSummary ? '收起标签汇总' : '按标签汇总'} size="small" onClick={() => void toggleLabelSummary()} />
           </div>
-          <Button text={showLabelSummary ? '收起标签汇总' : '按标签汇总'} onClick={() => void toggleLabelSummary()} />
-        </div>
+        </section>
+
+        <div data-testid="task-board-body" className="tb-body">
+          <SavedQueryNavPanel activeFilter={extraFilter} activeSort={appliedSort} onApplySpec={handleApplySaved} fetcher={fetcher} />
+          <div style={{ display: 'grid', gap: 16, minWidth: 0 }}>
 
         {showLabelSummary && (
           <div data-testid="label-summary-card" style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontSize: 13 }}>按标签分组（点击组名筛选任务；多标签任务会出现在多个组）：</span>
+            <span style={{ fontSize: 14 }}>按标签分组（点击组名筛选任务；多标签任务会出现在多个组）：</span>
             {labelGroups.map((g) => (
               <div key={g.key} data-label-group={g.key}>
                 <Button text={`${g.label}（${g.count}）`} onClick={() => { setSelectedLabelValue(g.key); setShowLabelSummary(false); }} />
@@ -683,80 +691,15 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
           </div>
         )}
 
-        {showCreate && (
-          <section
-            data-testid="create-task-panel"
-            style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 16, display: 'grid', gap: 12 }}
-          >
-            <h2 style={{ margin: 0, fontSize: 16 }}>新建任务</h2>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-              <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                标题{' '}
-                <Input ariaLabel="任务标题" value={createTitle} placeholder="输入任务标题" onChange={setCreateTitle} />
-              </label>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 13 }}>类型</span>
-                <div data-testid="create-type-segmented">
-                  <Segmented
-                    options={PRESET_TYPE_OPTIONS.map((t) => ({ label: t.label, value: t.id }))}
-                    value={createTypeId}
-                    onChange={(v) => setCreateTypeId(String(v))}
-                  />
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span style={{ fontSize: 13 }}>优先级</span>
-                <Segmented
-                  options={Object.entries(PRIORITY_LABELS).map(([value, label]) => ({ value, label }))}
-                  value={createPriority}
-                  onChange={(v) => setCreatePriority(String(v))}
-                />
-              </div>
-            </div>
-
-            {createCustomFields.length > 0 && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
-                {createCustomFields.map(({ field, required }) => {
-                  const view = fieldApiToView(field);
-                  return (
-                    <div key={field.fieldId} data-custom-field={field.fieldId} style={{ display: 'grid', gap: 4 }}>
-                      <span style={{ fontSize: 13 }}>{field.label}{required ? ' *' : ''}</span>
-                      <MetaFieldInput
-                        valueType={view.valueType}
-                        cardinality={view.cardinality}
-                        options={field.valueType === 'user' ? memberOptions : view.options}
-                        unit={view.unit}
-                        precision={view.precision}
-                        emptyLabel={view.emptyLabel}
-                        value={coerceFieldValue(createValues[field.fieldId]) ?? undefined}
-                        onChange={(next) => setCreateValues((prev) => ({ ...prev, [field.fieldId]: next }))}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {createError && <div role="alert" style={{ fontSize: 13 }}>{createError}</div>}
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Button text="创建任务" variant="primary" loading={creating} onClick={() => void handleCreateSubmit()} />
-              <Button text="取消" onClick={() => setShowCreate(false)} />
-            </div>
-          </section>
-        )}
-
         {appliedSavedSpec && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
             <span>已应用过滤标签：{appliedSavedLabel}</span>
             <Button text="清除过滤标签" size="small" onClick={() => setAppliedSavedSpec(null)} />
           </div>
         )}
 
-        {notice && (
-          <div role="status" style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
-            {notice}
-          </div>
-        )}
+        {error ? <Message content={error} variant="error" /> : null}
+        {notice && !error ? <Message content={notice} variant="success" /> : null}
 
         {viewMode === 'agent' ? (
           <AgentWorkloadPanel
@@ -789,7 +732,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
           />
 
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, minWidth: 0 }}>
-            <div style={{ minWidth: 0, width: '100%' }}>
+            <div className="ledger-pipeline ledger-status-board" style={{ minWidth: 0, width: '100%' }}>
               <Kanban
                 labels={kanbanLabelDefs}
                 columns={kanbanColumns}
@@ -797,6 +740,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                 onItemChange={onKanbanItemChange}
                 onSelectedCardChange={(card) => setSelectedId(card?.id ?? null)}
                 editorMode="external"
+                layout={{ columnNewButton: false, columnHeaderAdd: false, panel: 'overlay' }}
                 height={420}
               />
             </div>
@@ -823,14 +767,14 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                     </span>
                   </div>
                   {detailCustomFields.length === 0 ? (
-                    <div style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>当前任务类型暂无可用自定义属性</div>
+                    <div style={{ fontSize: 14, color: 'var(--muted-foreground)' }}>当前任务类型暂无可用自定义属性</div>
                   ) : (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
                       {detailCustomFields.map(({ field, required }) => {
                         const view = fieldApiToView(field);
                         return (
                           <div key={field.fieldId} data-custom-field={field.fieldId} style={{ display: 'grid', gap: 4 }}>
-                            <span style={{ fontSize: 13 }}>{field.label}{required ? ' *' : ''}</span>
+                            <span style={{ fontSize: 14 }}>{field.label}{required ? ' *' : ''}</span>
                             <MetaFieldInput
                               valueType={view.valueType}
                               cardinality={view.cardinality}
@@ -859,7 +803,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                   </div>
                   <div style={{ display: 'grid', gap: 10 }}>
                     <div style={{ display: 'grid', gap: 4 }}>
-                      <span style={{ fontSize: 13 }}>优先级</span>
+                      <span style={{ fontSize: 14 }}>优先级</span>
                       <Segmented
                         options={PRIORITY_OPTIONS}
                         value={String(coreDraft.priority ?? 'normal')}
@@ -871,7 +815,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                       <div style={{ display: 'grid', gap: 4 }}>
-                        <span style={{ fontSize: 13 }}>负责人</span>
+                        <span style={{ fontSize: 14 }}>负责人</span>
                         <MetaFieldInput
                           valueType="user" options={memberOptions}
                           value={coerceFieldValue(coreDraft.ownerId) ?? undefined}
@@ -879,7 +823,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                         />
                       </div>
                       <div style={{ display: 'grid', gap: 4 }}>
-                        <span style={{ fontSize: 13 }}>执行者</span>
+                        <span style={{ fontSize: 14 }}>执行者</span>
                         <MetaFieldInput
                           valueType="user" options={memberOptions}
                           value={coerceFieldValue(coreDraft.assigneeId) ?? undefined}
@@ -887,7 +831,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                         />
                       </div>
                       <div style={{ display: 'grid', gap: 4 }}>
-                        <span style={{ fontSize: 13 }}>截止时间</span>
+                        <span style={{ fontSize: 14 }}>截止时间</span>
                         <MetaFieldInput
                           valueType="date"
                           value={typeof coreDraft.dueDate === 'string' ? coreDraft.dueDate : undefined}
@@ -907,7 +851,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                   </div>
                   <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                     {activeLabelChoices.length === 0 ? (
-                      <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>暂无可用标签，可在下方快速新建或到设置页维护。</span>
+                      <span style={{ fontSize: 14, color: 'var(--muted-foreground)' }}>暂无可用标签，可在下方快速新建或到设置页维护。</span>
                     ) : activeLabelChoices.map((l) => (
                       <Checkbox
                         key={l.id}
@@ -934,8 +878,79 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
           </div>
 </>
         )}
+          </div>
         </div>
       </div>
+
+      <Dialog open={showCreate} onOpenChange={(open: boolean) => { if (!open) setShowCreate(false); }}>
+        <DialogContent data-testid="create-task-dialog" className="task-create-dialog sm:max-w-2xl" closeLabel="关闭弹窗">
+          <DialogHeader>
+            <DialogTitle>新建任务</DialogTitle>
+          </DialogHeader>
+          <div className="task-create-dialog-body">
+            <div data-testid="create-task-panel" className="task-create-form">
+              <div className="ms-field">
+                <label className="ms-label" htmlFor="task-create-title">标题<span className="ms-required">*</span></label>
+                <Input id="task-create-title" ariaLabel="任务标题" size="middle" value={createTitle} placeholder="输入任务标题" onChange={setCreateTitle} onSearch={() => void handleCreateSubmit()} />
+              </div>
+              <div className="ms-field">
+                <span className="ms-label">类型</span>
+                <div data-testid="create-type-segmented">
+                  <RadioGroup
+                    aria-label="任务类型"
+                    direction="horizontal"
+                    options={PRESET_TYPE_OPTIONS.map((t) => ({ label: t.label, value: t.id }))}
+                    value={createTypeId}
+                    onChange={(v) => setCreateTypeId(String(v))}
+                  />
+                </div>
+              </div>
+              <div className="ms-field">
+                <span className="ms-label">优先级</span>
+                <RadioGroup
+                  aria-label="优先级"
+                  direction="horizontal"
+                  options={Object.entries(PRIORITY_LABELS).map(([value, label]) => ({ value, label }))}
+                  value={createPriority}
+                  onChange={(v) => setCreatePriority(String(v))}
+                />
+              </div>
+
+              {createCustomFields.length > 0 ? (
+                <div className="task-create-custom-wrap">
+                  <span className="ms-label">扩展属性</span>
+                  <div className="task-create-custom-grid">
+                    {createCustomFields.map(({ field, required }) => {
+                      const view = fieldApiToView(field);
+                      return (
+                        <div key={field.fieldId} data-custom-field={field.fieldId} className="ms-field">
+                          <span className="ms-label">{field.label}{required ? <span className="ms-required">*</span> : null}</span>
+                          <MetaFieldInput
+                            valueType={view.valueType}
+                            cardinality={view.cardinality}
+                            options={field.valueType === 'user' ? memberOptions : view.options}
+                            unit={view.unit}
+                            precision={view.precision}
+                            emptyLabel={view.emptyLabel}
+                            value={coerceFieldValue(createValues[field.fieldId]) ?? undefined}
+                            onChange={(next) => setCreateValues((prev) => ({ ...prev, [field.fieldId]: next }))}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {createError ? <Message content={createError} variant="error" /> : null}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button text="取消" size="middle" disabled={creating} onClick={() => setShowCreate(false)} />
+            <Button text="创建任务" variant="primary" size="middle" loading={creating} disabled={!createTitle.trim()} onClick={() => void handleCreateSubmit()} />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </ProI18nProvider>
   );
 }

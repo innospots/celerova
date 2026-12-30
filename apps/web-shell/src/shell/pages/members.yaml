@@ -4,21 +4,4 @@ page:
   title: 成员
 
 body:
-  type: Page
-  props: { title: 成员 }
-  children:
-    - type: Card
-      props: { title: 人员与 Bot 成员 }
-      children:
-        - type: Typography
-          props:
-            text: 成员列表统一承载人员与 Bot（Principal kind=user / bot），用于任务负责人、执行者、审核者与协作授权。外部 Bot 接入与凭据配置在设置中维护。
-        - type: Flex
-          props: { gap: 12, className: mt-4 }
-          children:
-            - type: Button
-              props: { text: 打开设置, variant: primary }
-              events:
-                onClick:
-                  - action: navigate
-                    params: { to: /tasks/settings }
+  type: MembersView

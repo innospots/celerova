@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Checkbox, Input, Segmented, Tag } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Checkbox, Input, Message, Popconfirm, Segmented, Tag, Text } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -96,6 +96,8 @@ export function TaskRunsPanel(props: {
   fetcher?: FieldsFetcher;
   onTaskChanged?: () => void;
   refreshToken?: number;
+  focusRunId?: string | null;
+  onClearFocusRun?: () => void;
 }) {
   const { taskId } = props;
   const fetcher = props.fetcher ?? defaultFetcher;
@@ -316,6 +318,30 @@ export function TaskRunsPanel(props: {
     setExpandedIds((prev) => ({ ...prev, [r.id]: true }));
   });
 
+  useEffect(() => {
+    const focusRunId = props.focusRunId;
+    if (!focusRunId) return;
+    let alive = true;
+    fetcher(`/api/v1/runs/${encodeURIComponent(focusRunId)}`)
+      .then(parseJson)
+      .then((data) => {
+        if (!alive) return;
+        setEventsMap((prev) => ({
+          ...prev,
+          [focusRunId]: Array.isArray(data.events) ? (data.events as RunEventItem[]) : [],
+        }));
+        setExpandedIds((prev) => ({ ...prev, [focusRunId]: true }));
+      })
+      .catch((err) => {
+        if (alive) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fetcher, props.focusRunId]);
+
+  const displayRuns = props.focusRunId ? runs.filter((r) => r.id === props.focusRunId) : runs;
+
   const latestReviewStatusByRun: Record<string, string> = {};
   for (const rv of reviews) {
     if (rv.runId && !(rv.runId in latestReviewStatusByRun)) latestReviewStatusByRun[rv.runId] = rv.status;
@@ -327,8 +353,8 @@ export function TaskRunsPanel(props: {
       description="Bot 执行状态与任务业务状态严格分离；Run 成功仅代表结果已提交待审核，晚到结果只存档不生效。"
     >
       <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
-        {error && <div role="alert" style={{ fontSize: 13, color: 'var(--destructive, #dc2626)' }}>{error}</div>}
-        {notice && <div data-testid="run-notice" style={{ fontSize: 12, color: 'var(--primary, #2563eb)' }}>{notice}</div>}
+        {error ? <Message content={error} variant="error" /> : null}
+        {notice ? <Message content={notice} variant="success" /> : null}
 
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -387,7 +413,16 @@ export function TaskRunsPanel(props: {
                           <span style={{ opacity: 0.75 }}>{t.scopes.join(', ')}</span>
                           <Tag text={t.status === 'active' ? '有效' : '已吊销'} color={t.status === 'active' ? 'success' : 'default'} />
                           {t.status === 'active' && (
-                            <Button text="吊销" size="small" danger onClick={() => void handleRevokeToken(t.id)} disabled={busy} />
+                            <Popconfirm
+                              title="确认吊销该 Bot 执行 Token？"
+                              description="吊销后使用该凭证的 Bot 将立即无法调用接口，且不可恢复。"
+                              confirmText="吊销"
+                              cancelText="取消"
+                              danger
+                              onConfirm={() => void handleRevokeToken(t.id)}
+                            >
+                              <Button text="吊销" size="small" danger disabled={busy} />
+                            </Popconfirm>
                           )}
                         </div>
                       ))}
@@ -399,11 +434,20 @@ export function TaskRunsPanel(props: {
           )}
         </div>
 
+        {props.focusRunId && (
+          <div
+            data-testid="runs-focus-run"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', border: '1px solid var(--border)', background: 'var(--muted)', borderRadius: 8, padding: '6px 10px' }}
+          >
+            <Text size="small">当前聚焦 Run ID：{props.focusRunId}</Text>
+            <Button text="查看全部运行" size="small" variant="link" onClick={() => props.onClearFocusRun?.()} />
+          </div>
+        )}
         {runs.length === 0 ? (
           <div style={{ fontSize: 12, opacity: 0.75 }}>暂无执行 Run，可先注册 Bot 并创建排队执行。</div>
         ) : (
           <div style={{ display: 'grid', gap: 10 }}>
-            {runs.map((r) => (
+            {displayRuns.map((r) => (
               <div
                 key={r.id}
                 data-run-id={r.id}
@@ -412,6 +456,7 @@ export function TaskRunsPanel(props: {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <Badge text={STATUS_TEXT[r.status] ?? r.status} variant={STATUS_VARIANT[r.status] ?? 'outline'} />
                   <span style={{ fontWeight: 500 }}>{r.botName ?? r.agentProfileId}</span>
+                  <span style={{ fontSize: 12, opacity: 0.7 }}>Run ID：{r.id}</span>
                   <span style={{ fontSize: 12, opacity: 0.8 }}>attempt {r.attempt}/{r.maxAttempts}</span>
                   {latestReviewStatusByRun[r.id] === 'pending' && <Tag text="待审核" color="warning" />}
                   {latestReviewStatusByRun[r.id] === 'approved' && <Tag text="审核通过" color="success" />}

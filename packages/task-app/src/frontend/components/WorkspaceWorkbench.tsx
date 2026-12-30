@@ -1,24 +1,26 @@
 'use client';
 
 import {
-  Alert,
   Button,
   Card,
   Flex,
+  Icon,
   Input,
+  Message,
   Progress,
-  Segmented,
   Select,
-  Separator,
   Statistic,
   Tag,
   Text,
 } from '@pactor-app/ui/components';
 import { Chat, ChatServicesProvider, type ChatEvent, type ChatServices } from '@pactor-app/chat';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
 import { DataTable, type DataTableColumn, type DataTableRow, type DataTableTagTone } from '@pactor-pro/components';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
+import { ProjectDetailDialog } from './ProjectDetailDialog';
+import { DataTableDeleteGuard } from './DataTableDeleteGuard';
 
 const defaultFetcher: FieldsFetcher = (url, init) => fetch(url, init);
 
@@ -141,8 +143,9 @@ export function WorkspaceWorkbench(props: {
 
   const [activePlan, setActivePlan] = useState<ActivePlan | null>(null);
   const [editingPlan, setEditingPlan] = useState(false);
+  const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
 
-  const quickInputWrapRef = useRef<HTMLDivElement>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
   const tableSyncingRef = useRef(false);
 
   const showError = useCallback((message: string | null) => {
@@ -194,17 +197,15 @@ export function WorkspaceWorkbench(props: {
     else window.location.assign(to);
   };
 
-  const focusQuickInput = () => {
-    quickInputWrapRef.current?.querySelector('input')?.focus();
+  const openCreateDialog = () => {
+    setQuickTitle('');
+    showError(null);
+    setQuickOpen(true);
   };
 
   const quickCreate = async () => {
     const title = quickTitle.trim();
-    if (!title) {
-      showError('请输入一句任务标题');
-      focusQuickInput();
-      return;
-    }
+    if (!title || busy) return;
     setBusy(true);
     showError(null);
     try {
@@ -215,6 +216,7 @@ export function WorkspaceWorkbench(props: {
       });
       await parseJson(res);
       setQuickTitle('');
+      setQuickOpen(false);
       await loadTasks();
       setNotice(`已创建「${title}」（项目：${targetProjectName}）`);
     } catch (err) {
@@ -231,8 +233,6 @@ export function WorkspaceWorkbench(props: {
 
     const prevTasks = tasksRef.current;
     const prevById = new Map(prevTasks.map((t) => [t.id, t]));
-    const nextIds = new Set(nextDraft.map((r) => String(r.id)));
-    const removed = prevTasks.filter((t) => !nextIds.has(t.id));
     const added = nextDraft.filter((r) => !prevById.has(String(r.id)));
     let changedCount = 0;
 
@@ -295,16 +295,6 @@ export function WorkspaceWorkbench(props: {
         }
       }
 
-      for (const row of removed) {
-        const res = await fetcher(`/api/v1/tasks/${encodeURIComponent(row.id)}`, {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ expectedVersion: row.version }),
-        });
-        await parseJson(res);
-        changedCount += 1;
-      }
-
       for (const ar of added) {
         const title = extractTitleText(ar.title);
         if (!title) continue;
@@ -324,6 +314,25 @@ export function WorkspaceWorkbench(props: {
       await loadTasks().catch(() => undefined);
     } finally {
       tableSyncingRef.current = false;
+    }
+  };
+
+  const handleDeleteRow = async (rowId: string) => {
+    const row = tasksRef.current.find((t) => t.id === rowId);
+    if (!row) return;
+    setError(null);
+    try {
+      const res = await fetcher(`/api/v1/tasks/${encodeURIComponent(rowId)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedVersion: row.version }),
+      });
+      await parseJson(res);
+      await loadTasks();
+      setNotice(`已删除「${row.title}」`);
+    } catch (err) {
+      showError(err instanceof Error ? err.message : String(err));
+      await loadTasks().catch(() => undefined);
     }
   };
 
@@ -455,6 +464,25 @@ export function WorkspaceWorkbench(props: {
     return { total: active.length, review, blocked, done };
   }, [scopedRows]);
 
+  const overviewCounts = useMemo(() => {
+    const open = scopedRows.filter((t) => !['done', 'canceled'].includes(t.statusCategory));
+    const mine = open.filter((t) => t.assigneeId === currentUserId || t.ownerId === currentUserId).length;
+    return {
+      today: open.length,
+      mine,
+      review: open.filter((t) => t.statusCategory === 'review').length,
+      blocked: open.filter((t) => t.statusCategory === 'blocked').length,
+    };
+  }, [currentUserId, scopedRows]);
+
+  const completionPct = riskStats.total > 0 ? Math.round((riskStats.done / riskStats.total) * 100) : 0;
+
+  const projectBreakdowns = useMemo(() => projects.map((p) => {
+    const rows = tasks.filter((t) => t.projectId === p.id && t.statusCategory !== 'canceled');
+    const done = rows.filter((t) => t.statusCategory === 'done').length;
+    return { id: p.id, name: p.name, total: rows.length, done };
+  }), [projects, tasks]);
+
   const scopeProjectOptions = [
     { label: '全部工作空间', value: ALL_PROJECTS_VALUE },
     ...projects.map((p) => ({ label: p.name, value: p.id })),
@@ -462,20 +490,14 @@ export function WorkspaceWorkbench(props: {
 
   return (
     <div data-testid="workspace-workbench" style={{ display: 'grid', gap: 16, minWidth: 0, width: '100%' }}>
-      {(error || notice) && (
-        <Flex direction="vertical" gap={6}>
-          {error && <Alert message={error} variant="error" showIcon />}
-          {notice && <div role="status"><Text size="small" type="secondary">{notice}</Text></div>}
-        </Flex>
-      )}
+      {error ? <Message content={error} variant="error" /> : null}
+      {notice ? <Message content={notice} variant="success" /> : null}
 
-      <Card>
-        <Flex gap={12} align="center" justify="space-between" wrap>
-          <Flex gap={10} align="center" wrap>
-            <Text strong>工作空间</Text>
-            <label htmlFor="workspace-project-scope">
-              <Text size="small" type="secondary">项目范围</Text>
-            </label>
+      <div className="ledger-page-head ws-page-head app-sticky-head">
+        <div className="ws-head-left">
+          <h1 className="ledger-page-title">工作空间</h1>
+          <div className="ws-scope-inline">
+            <label htmlFor="workspace-project-scope" className="ws-scope-label">项目范围</label>
             <Select
               id="workspace-project-scope"
               size="small"
@@ -487,83 +509,121 @@ export function WorkspaceWorkbench(props: {
                 setActiveTab('today');
               }}
               allowClear={false}
-              style={{ width: 210 }}
+              style={{ width: 190 }}
             />
             {selectedProject ? (
-              <Tag text={selectedProject.name} color="info" />
-            ) : (
-              <Tag text="当前空间" color="default" />
-            )}
-            <Text size="small" type="secondary">{`当前范围项目：${selectedProject ? selectedProject.name : scopeName}`}</Text>
-          </Flex>
+              <span data-testid="workspace-current-project-link">
+                <Button className="ledger-link-btn" text={selectedProject.name} variant="link" size="small" onClick={() => setDetailProjectId(selectedProject.id)} />
+              </span>
+            ) : null}
+          </div>
+        </div>
 
-          <Flex gap={10} align="center" wrap style={{ flex: '1 1 300px', justifyContent: 'flex-end' }}>
-            <div style={{ flex: '1 1 200px', maxWidth: 360, minWidth: 160 }}>
-              <Input search ariaLabel="搜索快捷命令" placeholder="搜索 / 快捷命令" value={searchText} onChange={setSearchText} size="small" />
-            </div>
-            <span data-testid="top-quick-new">
-              <Button text="+ 新建任务" variant="primary" size="small" onClick={focusQuickInput} />
-            </span>
-            <Button text="用户设置" size="small" onClick={() => navigate('/profile')} />
-          </Flex>
-        </Flex>
-        <Separator style={{ margin: '12px 0 8px' }} />
-        <Flex gap={4} align="center" wrap>
-          <Button text="消息中心" size="small" variant="text" onClick={() => navigate('/messages')} />
-          <Button text="成员" size="small" variant="text" onClick={() => navigate('/members')} />
-          <Button text="保存视图" size="small" variant="text" onClick={() => navigate('/tasks/board')} />
-          <Button text="设置" size="small" variant="text" onClick={() => navigate('/tasks/settings')} />
-        </Flex>
-      </Card>
+        <div data-testid="workspace-top-actions" className="ws-top-actions">
+          <div className="ledger-search-pill ws-search-pill">
+            <Input search ariaLabel="搜索快捷命令" placeholder="搜索 / 快捷命令" value={searchText} onChange={setSearchText} size="small" />
+          </div>
+          <span data-testid="top-quick-new">
+            <Button text="+ 新建任务" variant="primary" size="small" onClick={openCreateDialog} />
+          </span>
+          <div className="ws-nav-links">
+            <Button className="ledger-link-btn" text="消息中心" variant="link" size="small" onClick={() => navigate('/messages')} />
+            <Button className="ledger-link-btn" text="成员" variant="link" size="small" onClick={() => navigate('/members')} />
+            <Button className="ledger-link-btn" text="保存视图" variant="link" size="small" onClick={() => navigate('/tasks/board')} />
+            <Button className="ledger-link-btn" text="设置" variant="link" size="small" onClick={() => navigate('/tasks/settings')} />
+            <Button className="ledger-link-btn" text="用户设置" variant="link" size="small" onClick={() => navigate('/profile')} />
+          </div>
+        </div>
+      </div>
 
-      <div className="workspace-main-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: 16, alignItems: 'start' }}>
-        <div data-testid="workspace-main" style={{ display: 'grid', gap: 12, minWidth: 0 }}>
-          <Card title="今日工作 / 我的任务 / 待审核">
-            <Flex direction="vertical" gap={12} style={{ marginTop: 8, minWidth: 0 }}>
-              <Flex gap={8} align="center" justify="space-between" wrap>
-                <Segmented
-                  options={[
-                    { label: '今日工作', value: 'today' },
-                    { label: '我的任务', value: 'mine' },
-                    { label: '待审核', value: 'review' },
-                  ]}
-                  value={activeTab}
-                  onChange={(v) => setActiveTab(String(v) as 'today' | 'mine' | 'review')}
-                />
-                <Button text="+ 新建" size="small" onClick={focusQuickInput} />
-              </Flex>
+      <div className="ws-body-grid">
+        <div className="ws-left-col">
+          <div className="ws-overview-band">
+            <section className="ledger-soft-panel ws-summary-card" data-testid="workspace-overview-stats" aria-label="范围概览">
+          <div className="ws-summary-head">
+            <span className="ws-summary-title">范围概览</span>
+            <Tag text={scopeName} color={selectedProject ? 'info' : 'default'} />
+          </div>
+          <div className="ws-metric-grid">
+            <button type="button" data-testid="metric-today" className={`ws-metric-tile${activeTab === 'today' ? ' is-active' : ''}`} onClick={() => setActiveTab('today')}>
+              <span className="ws-metric-value">{overviewCounts.today}</span>
+              <span className="ws-metric-label">待推进</span>
+            </button>
+            <button type="button" data-testid="metric-mine" className={`ws-metric-tile${activeTab === 'mine' ? ' is-active' : ''}`} onClick={() => setActiveTab('mine')}>
+              <span className="ws-metric-value">{overviewCounts.mine}</span>
+              <span className="ws-metric-label">我的任务</span>
+            </button>
+            <button type="button" data-testid="metric-review" className={`ws-metric-tile${activeTab === 'review' ? ' is-active' : ''}`} onClick={() => setActiveTab('review')}>
+              <span className="ws-metric-value">{overviewCounts.review}</span>
+              <span className="ws-metric-label">待审核</span>
+            </button>
+            <button type="button" data-testid="metric-blocked" className="ws-metric-tile" onClick={() => setActiveTab('today')}>
+              <span className="ws-metric-value">{overviewCounts.blocked}</span>
+              <span className="ws-metric-label">阻塞</span>
+            </button>
+          </div>
+          <div className="ws-summary-progress">
+            <span className="ws-summary-pct-label">{`完成率 ${completionPct}% · 已完成 ${riskStats.done}/${riskStats.total}`}</span>
+            <Progress value={completionPct} className="ledger-progress-blue ws-summary-bar" />
+          </div>
+        </section>
 
-              <div ref={quickInputWrapRef} style={{ display: 'grid', gap: 4 }}>
-                <Flex gap={8} align="center" wrap>
-                  <div style={{ flex: '1 1 220px', minWidth: 180 }}>
-                    <Input ariaLabel="快捷新建任务标题" placeholder="输入一句任务标题，回车创建（默认继承当前项目）" value={quickTitle} onChange={setQuickTitle} onSearch={() => void quickCreate()} size="small" />
+        {projectBreakdowns.length > 0 && (
+          <div data-testid="workspace-project-list" className="pulse-grid ws-project-grid" aria-label="项目状态概览">
+            {projectBreakdowns.map((pb, idx) => {
+              const pct = pb.total > 0 ? Math.round((pb.done / pb.total) * 100) : 0;
+              return (
+                <div key={pb.id} className={`pulse-card pulse-tone-${idx % 6}`}>
+                  <div className="pulse-card-head">
+                    <span className="pulse-icon" aria-hidden="true"><Icon name="folder" size={18} /></span>
+                    <div className="pulse-card-title-group">
+                      <div className="pulse-card-title-row">
+                        <Button className="pulse-title-link" text={pb.name} variant="link" size="small" onClick={() => setDetailProjectId(pb.id)} />
+                        <Tag
+                          text={pb.total === 0 ? '待启动' : pb.done === pb.total ? '已达成' : '推进中'}
+                          color={pb.total === 0 ? 'default' : pb.done === pb.total ? 'success' : 'info'}
+                        />
+                      </div>
+                      <div className="pulse-card-meta">{`有效任务 ${pb.total} 项 · 已完成 ${pb.done} 项`}</div>
+                    </div>
                   </div>
-                  <Button text="创建" size="small" variant="primary" onClick={() => void quickCreate()} disabled={busy} />
-                </Flex>
-                <Text size="small" type="secondary">{`默认继承当前项目：${targetProjectName} · 表格内点击「编辑」可直接修改，也可筛选、排序与导出`}</Text>
-              </div>
+                  <div className="pulse-card-foot">
+                    <div className="pulse-progress-row"><span>项目完成进度</span><span>{`${pct}%`}</span></div>
+                    <Progress value={pct} className="pulse-progress" />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-              <div data-testid="workspace-task-table" style={{ minWidth: 0 }}>
-                <DataTable
-                  title={selectedProject ? `${selectedProject.name} · 任务` : '任务列表'}
-                  columns={TABLE_COLUMNS}
-                  rows={tableRows}
-                  tagTones={STATUS_TAG_TONES}
-                  editable
-                  paginate={false}
-                  exportable
-                  exportFileName="工作台任务"
-                  emptyState={{
-                    title: '当前范围暂无符合条件的任务',
-                    description: '可调整上方视图或在上方输入一句标题新建任务',
-                    actionLabel: '新建任务',
-                  }}
-                  onEmptyAction={focusQuickInput}
-                  onRowsChange={(next) => void handleTableRowsChange(next)}
-                />
-              </div>
-            </Flex>
-          </Card>
+          <div data-testid="workspace-main" style={{ display: 'grid', gap: 14, minWidth: 0 }}>
+          <div data-testid="workspace-task-table" className="ledger-table-soft" style={{ minWidth: 0 }}>
+            <DataTableDeleteGuard
+              onDelete={handleDeleteRow}
+              resolveTitle={(id) => tasksRef.current.find((t) => t.id === id)?.title ?? id}
+              description="删除后将从任务列表中移除且不可撤销。"
+            >
+              <DataTable
+                title={selectedProject ? `${selectedProject.name} · 任务` : '任务列表'}
+                columns={TABLE_COLUMNS}
+                rows={tableRows}
+                tagTones={STATUS_TAG_TONES}
+                editable
+                paginate={false}
+                exportable
+                exportFileName="工作台任务"
+                emptyState={{
+                  title: '当前范围暂无符合条件的任务',
+                  description: '可调整上方视图或在上方输入一句标题新建任务',
+                  actionLabel: '新建任务',
+                }}
+                onEmptyAction={openCreateDialog}
+                onRowsChange={(next) => void handleTableRowsChange(next)}
+              />
+            </DataTableDeleteGuard>
+          </div>
 
           <Card title="项目进度 / 风险摘要">
             <Flex direction="vertical" gap={12} style={{ marginTop: 8 }}>
@@ -574,7 +634,7 @@ export function WorkspaceWorkbench(props: {
                 <Tag text={`待审核 ${riskStats.review}`} color={riskStats.review > 0 ? 'info' : 'default'} />
                 <Tag text={`阻塞 ${riskStats.blocked}`} color={riskStats.blocked > 0 ? 'error' : 'default'} />
               </Flex>
-              <Progress value={riskStats.total > 0 ? Math.round((riskStats.done / riskStats.total) * 100) : 0} />
+              <Progress value={riskStats.total > 0 ? Math.round((riskStats.done / riskStats.total) * 100) : 0} className="ledger-progress-blue" />
               <div data-testid="risk-summary-text">
                 <Text size="small">
                   {`当前范围「${scopeName}」共 ${riskStats.total} 项未取消任务，已完成 ${riskStats.done} 项、待审核 ${riskStats.review} 项、阻塞 ${riskStats.blocked} 项。${
@@ -588,11 +648,12 @@ export function WorkspaceWorkbench(props: {
               </div>
             </Flex>
           </Card>
+          </div>
         </div>
 
         <div
           data-testid="workspace-ai-chat"
-          style={{ border: '1px solid var(--border, #e5e5e5)', borderRadius: 10, background: 'var(--card, #fff)', overflow: 'hidden', height: 700, minWidth: 0 }}
+          className="ledger-chat-panel ledger-soft-panel ws-ai-sticky"
         >
           <ChatServicesProvider value={chatServices}>
             <Chat
@@ -652,11 +713,48 @@ export function WorkspaceWorkbench(props: {
         </div>
       </div>
 
-      <style>{`
-        @media (max-width: 1080px) {
-          .workspace-main-grid { grid-template-columns: minmax(0, 1fr) !important; }
-        }
-      `}</style>
+      {detailProjectId && (
+        <ProjectDetailDialog
+          projectId={detailProjectId}
+          fetcher={fetcher}
+          onClose={() => setDetailProjectId(null)}
+          onOpenProject={(id) => {
+            setDetailProjectId(null);
+            setSelectedProjectId(id);
+            navigate(`/projects?projectId=${encodeURIComponent(id)}`);
+          }}
+        />
+      )}
+
+      <Dialog open={quickOpen} onOpenChange={(open: boolean) => { if (!open) setQuickOpen(false); }}>
+        <DialogContent data-testid="workspace-create-dialog" className="quick-create-dialog sm:max-w-xl" closeLabel="关闭弹窗">
+          <DialogHeader>
+            <DialogTitle>新建任务</DialogTitle>
+          </DialogHeader>
+          <div className="label-dialog-form">
+            <div className="scheme-dialog-summary">
+              <Text size="small" type="secondary">默认继承当前范围项目</Text>
+              <Tag text={targetProjectName} color="info" />
+            </div>
+            <div className="ms-field">
+              <label className="ms-label" htmlFor="ws-quick-create-title">任务标题<span className="ms-required">*</span></label>
+              <Input
+                id="ws-quick-create-title"
+                ariaLabel="快捷新建任务标题"
+                size="middle"
+                value={quickTitle}
+                onChange={setQuickTitle}
+                onSearch={() => void quickCreate()}
+                placeholder="输入一句任务标题，回车快速创建"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button text="取消" size="middle" disabled={busy} onClick={() => setQuickOpen(false)} />
+            <Button text="创建任务" size="middle" variant="primary" loading={busy} disabled={!quickTitle.trim() || busy} onClick={() => void quickCreate()} />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

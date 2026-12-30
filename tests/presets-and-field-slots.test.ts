@@ -50,13 +50,14 @@ describe('FieldDefinition -> MetaFieldInput 适配', () => {
 });
 
 describe('SlotOutlet 插槽适配与白名单', () => {
-  it('只放行 6 个固定详情插槽，未授权插槽返回 null', () => {
+  it('只放行 7 个固定详情插槽，未授权插槽返回 null', () => {
     expect(TASK_DETAIL_SLOTS).toEqual([
       'detail.main.afterDescription',
       'detail.main.beforeArtifacts',
       'detail.sidebar.afterProperties',
       'detail.tabs',
       'detail.actions',
+      'detail.right',
       'dialog.registry',
     ]);
     const list = [{ componentId: 'ext.note', order: 2, readOnly: true }];

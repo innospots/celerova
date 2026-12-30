@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
 
 import { TaskFieldsSettings } from '../src/frontend/components/TaskFieldsSettings';
 
@@ -57,12 +58,13 @@ function makeFetcher(overrides?: { fields?: typeof initialFields }) {
 
 afterEach(() => {
   cleanup();
+  toastManager.close();
 });
 
 describe('TaskFieldsSettings 字段字典设置页组件', () => {
   it('加载字段列表（含归档）、快捷类型新建属性并 POST 保存后刷新', async () => {
     const { fetcher, calls } = makeFetcher();
-    render(<TaskFieldsSettings fetcher={fetcher} />);
+    render(<><Toaster /><TaskFieldsSettings fetcher={fetcher} /></>);
 
     await screen.findAllByText('部署环境');
     expect(screen.getByText('旧属性')).toBeTruthy();
@@ -70,12 +72,17 @@ describe('TaskFieldsSettings 字段字典设置页组件', () => {
     expect(within(oldRow).getByRole('button', { name: '恢复' })).toBeTruthy();
 
     fireEvent.click((document.querySelector('[data-quick-type="enum-single"]') as HTMLElement).querySelector('button')!);
-    expect(screen.getByDisplayValue('enum')).toBeTruthy(); // 新建未锁类型，select 值为 enum
+    const editor = await screen.findByTestId('field-draft-editor');
+    expect(editor.closest('[data-slot="dialog-content"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="task-fields-settings"] [data-testid="field-draft-editor"]')).toBeNull();
+    expect(document.getElementById('field-value-type-select')?.textContent).toContain('enum');
+    expect(editor.querySelector('select')).toBeNull();
+    expect(editor.querySelectorAll('input:not([data-slot]):not([aria-hidden="true"]), select, button:not([data-slot])')).toHaveLength(0);
 
     fireEvent.change(screen.getByLabelText('field-name'), { target: { value: '产品线' } });
     fireEvent.change(screen.getByLabelText('field-key'), { target: { value: 'productLine' } });
 
-    const saveBtn = document.querySelector('[data-save-field-definition]') as HTMLButtonElement;
+    const saveBtn = document.querySelector('[data-save-field-definition] button') as HTMLButtonElement;
     expect(saveBtn.disabled).toBe(false);
     fireEvent.click(saveBtn);
 
@@ -84,19 +91,29 @@ describe('TaskFieldsSettings 字段字典设置页组件', () => {
     expect(post).toBeTruthy();
     expect(post!.body).toMatchObject({ name: '产品线', key: 'productLine', valueType: 'enum', cardinality: 'single' });
     expect((post!.body!.options as unknown[]).length).toBe(2);
+    await waitFor(() => expect(screen.queryByTestId('field-draft-editor')).toBeNull());
     expect(calls.filter((c) => c.url.startsWith('/api/v1/fields?')).length).toBeGreaterThanOrEqual(2);
   });
 
   it('编辑已有字段锁定 valueType 并走 PATCH；归档切换调用 lifecycle PATCH', async () => {
     const { fetcher, calls } = makeFetcher();
-    render(<TaskFieldsSettings fetcher={fetcher} />);
+    render(<><Toaster /><TaskFieldsSettings fetcher={fetcher} /></>);
     await screen.findAllByText('部署环境');
 
     const envRow = document.querySelector('[data-field-row="fld_env"]') as HTMLElement;
+    const hoverTrigger = envRow.querySelector('[data-slot="hover-card-trigger-wrap"]') as HTMLElement;
+    expect(hoverTrigger).toBeTruthy();
+    fireEvent.mouseEnter(hoverTrigger);
+    fireEvent.mouseOver(hoverTrigger);
+    const hoverCard = await screen.findByTestId('field-hover-card-fld_env', undefined, { timeout: 2000 });
+    expect(hoverCard.textContent).toContain('生产');
+    expect(hoverCard.textContent).toContain('预发');
+    fireEvent.mouseLeave(hoverTrigger);
     fireEvent.click(within(envRow).getByRole('button', { name: '编辑' }));
     expect(document.querySelector('[data-type-locked="true"]')).toBeTruthy();
+    expect(screen.getByTestId('field-draft-editor').closest('[data-slot="dialog-content"]')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('field-name'), { target: { value: '所属环境' } });
-    fireEvent.click(document.querySelector('[data-save-field-definition]') as HTMLElement);
+    fireEvent.click(document.querySelector('[data-save-field-definition] button') as HTMLElement);
 
     await waitFor(() => {
       const patch = calls.find((c) => c.method === 'PATCH' && c.url === '/api/v1/fields/fld_env');
@@ -114,7 +131,7 @@ describe('TaskFieldsSettings 字段字典设置页组件', () => {
 
   it('切换任务类型加载绑定、勾选启用/必填并 PUT 保存', async () => {
     const { fetcher, calls } = makeFetcher();
-    render(<TaskFieldsSettings fetcher={fetcher} />);
+    render(<><Toaster /><TaskFieldsSettings fetcher={fetcher} /></>);
     await screen.findAllByText('部署环境');
 
     fireEvent.click(within(screen.getByTestId('binding-type-selector')).getByText('Bug'));

@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
+
 import { WorkspaceWorkbench } from '../src/frontend/components/WorkspaceWorkbench';
 
 beforeAll(() => {
@@ -12,7 +14,10 @@ beforeAll(() => {
   };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  toastManager.close();
+});
 
 interface MockTask {
   id: string;
@@ -88,6 +93,15 @@ function makeWorkspaceFetcher() {
     if (method === 'GET' && url === '/api/v1/members') {
       return { ok: true, status: 200, json: async () => ({ members }) } as Response;
     }
+    const projMatch = url.match(/^\/api\/v1\/projects\/([^/]+)$/);
+    if (projMatch && method === 'GET') {
+      const p = projects.find((x) => x.id === projMatch[1]);
+      return { ok: Boolean(p), status: p ? 200 : 404, json: async () => ({ project: p ? { ...p, ownerId: 'u-1', visibility: 'private', status: 'active', version: 1 } : undefined }) } as Response;
+    }
+    const projMembersMatch = url.match(/^\/api\/v1\/projects\/([^/]+)\/members$/);
+    if (projMembersMatch && method === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ members: members.map((m) => ({ ...m, kind: 'user', role: 'admin' })) }) } as Response;
+    }
     if (method === 'GET' && url === '/api/v1/milestones') {
       return { ok: true, status: 200, json: async () => ({ milestones: [{ id: 'ms-1', name: 'Alpha M1' }] }) } as Response;
     }
@@ -160,7 +174,13 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     expect(table).toBeTruthy();
 
     const main = screen.getByTestId('workspace-main');
-    expect(within(main).getByText('今日工作 / 我的任务 / 待审核')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: '今日工作' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: '我的任务' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: '待审核' })).toBeNull();
+    expect(within(main).getByTestId('workspace-task-table')).toBeTruthy();
+    expect(main.querySelector('[data-slot="card"] .pactor-agent-table')).toBeNull();
+    expect(document.querySelector('[data-testid="workspace-workbench"] .ledger-page-title')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('workspace-project-list').classList.contains('pulse-grid')).toBe(true));
     expect(screen.getByPlaceholderText('搜索 / 快捷命令')).toBeTruthy();
     expect(screen.getByText('AI 对话 · 当前空间')).toBeTruthy();
     expect(screen.getByText('项目进度 / 风险摘要')).toBeTruthy();
@@ -170,9 +190,12 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     await waitFor(() => expect(visibleTaskTitles(container).some((t) => t.includes('Beta 渠道调研'))).toBe(false));
     expect(screen.getByText('AI 对话 · Alpha 发布')).toBeTruthy();
 
-    const quickInput = screen.getByLabelText('快捷新建任务标题');
-    fireEvent.change(quickInput, { target: { value: '冒烟脚本检查' } });
-    fireEvent.click(screen.getByRole('button', { name: '创建' }));
+    fireEvent.click(within(screen.getByTestId('top-quick-new')).getByRole('button'));
+    const createDialog = await screen.findByTestId('workspace-create-dialog');
+    expect(createDialog.getAttribute('data-slot')).toBe('dialog-content');
+    fireEvent.change(within(createDialog).getByLabelText('快捷新建任务标题'), { target: { value: '冒烟脚本检查' } });
+    fireEvent.click(within(createDialog).getByRole('button', { name: '创建任务' }));
+    await waitFor(() => expect(screen.queryByTestId('workspace-create-dialog')).toBeNull());
 
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'POST' && c.url === '/api/v1/tasks')).toBe(true));
     const createCall = mock.calls.find((c) => c.method === 'POST' && c.url === '/api/v1/tasks')!;
@@ -183,7 +206,7 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
 
   it('DataTable 行内编辑标题/负责人/状态并写回接口；状态守卫拒绝时提示并回滚显示', async () => {
     const mock = makeWorkspaceFetcher();
-    const { container } = render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    const { container } = render(<><Toaster /><WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" /></>);
     await waitFor(() => expect(screen.getByRole('button', { name: '编辑 测试报告' })).toBeTruthy());
 
     fireEvent.click(screen.getByRole('button', { name: '编辑 测试报告' }));
@@ -210,7 +233,12 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     fireEvent.change(statusInput2, { target: { value: '已完成' } });
     fireEvent.click(within(editingRow2).getByRole('button', { name: /^保存/ }));
 
-    await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toContain('review_required'));
+    await waitFor(() => {
+      const errorToasts = Array.from(document.querySelectorAll('[data-slot="toast"][data-type="error"]'));
+      expect(errorToasts.some((el) => el.textContent?.includes('review_required'))).toBe(true);
+    });
+    expect(container.querySelector('[data-slot="message"]')).toBeTruthy();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
     await waitFor(() => expect(findRow(container, '测试报告（已修订）').textContent).toContain('待处理'));
     expect(findRow(container, '测试报告（已修订）').textContent).not.toContain('已完成');
   });
@@ -229,8 +257,11 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     await waitFor(() => expect(visibleTaskTitles(container).some((t) => t.includes('表格新增任务'))).toBe(true));
 
     fireEvent.click(screen.getByRole('button', { name: '删除 文档整理' }));
-    const confirmBtn = screen.getByRole('button', { name: '删除' });
-    fireEvent.click(confirmBtn);
+    const pcTitle = document.querySelector('[data-slot="popconfirm-title"]') as HTMLElement;
+    expect(pcTitle?.textContent).toContain('文档整理');
+    expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(false);
+    const popBox = pcTitle.closest('[data-slot="popover-content"]') as HTMLElement;
+    fireEvent.click(within(popBox).getByRole('button', { name: '删除' }));
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.includes('t-a3'))).toBe(true));
     await waitFor(() => expect(visibleTaskTitles(container).some((t) => t.includes('文档整理'))).toBe(false));
   });
@@ -292,5 +323,78 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     const createCalls = mock.calls.filter((c) => c.method === 'POST' && c.url === '/api/v1/tasks');
     expect(createCalls).toHaveLength(3);
     expect(createCalls.every((c) => c.body?.projectId === 'proj-default')).toBe(true);
+  });
+
+  it('顶部紧凑单行工具栏与概览指标联动任务页签，项目概览区整行填充', async () => {
+    const mock = makeWorkspaceFetcher();
+    const { container } = render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    await waitFor(() => expect(screen.getByTestId('metric-today').textContent).toContain('4'));
+
+    const topActions = screen.getByTestId('workspace-top-actions');
+    expect(within(topActions).getByPlaceholderText('搜索 / 快捷命令')).toBeTruthy();
+    expect(within(topActions).getByRole('button', { name: '+ 新建任务' })).toBeTruthy();
+    for (const name of ['消息中心', '成员', '保存视图', '设置', '用户设置']) {
+      expect(within(topActions).getByRole('button', { name })).toBeTruthy();
+    }
+
+    const overview = screen.getByTestId('workspace-overview-stats');
+    expect(within(overview).getByTestId('metric-mine').textContent).toContain('1');
+    expect(within(overview).getByTestId('metric-review').textContent).toContain('1');
+    expect(within(overview).getByTestId('metric-blocked').textContent).toContain('1');
+
+    fireEvent.click(within(overview).getByTestId('metric-review'));
+    expect(screen.getByTestId('metric-review').classList.contains('is-active')).toBe(true);
+    await waitFor(() => {
+      const titles = visibleTaskTitles(container);
+      expect(titles.some((t) => t.includes('版本发布'))).toBe(true);
+      expect(titles.some((t) => t.includes('测试报告'))).toBe(false);
+    });
+
+    expect(screen.getByTestId('workspace-project-list').classList.contains('ws-project-grid')).toBe(true);
+    expect(container.querySelector('.ws-task-toolbar')).toBeNull();
+    expect(screen.queryByLabelText('今日工作任务面板')).toBeNull();
+
+    const leftCol = container.querySelector('.ws-left-col') as HTMLElement;
+    const chatPanel = screen.getByTestId('workspace-ai-chat');
+    expect(leftCol).toBeTruthy();
+    expect(chatPanel.classList.contains('ws-ai-sticky')).toBe(true);
+    expect(chatPanel.parentElement?.classList.contains('ws-body-grid')).toBe(true);
+    expect(leftCol.contains(chatPanel)).toBe(false);
+    expect(leftCol.contains(screen.getByTestId('workspace-overview-stats'))).toBe(true);
+    expect(leftCol.contains(screen.getByTestId('workspace-main'))).toBe(true);
+  });
+
+  it('快捷新建成功提示使用 Message 组件与 success toast，不渲染内联成功状态条', async () => {
+    const mock = makeWorkspaceFetcher();
+    const { container } = render(<><Toaster /><WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" /></>);
+    await waitFor(() => expect(container.querySelectorAll('tbody tr[data-row]').length).toBeGreaterThan(0));
+
+    fireEvent.click(within(screen.getByTestId('top-quick-new')).getByRole('button'));
+    const dialog = await screen.findByTestId('workspace-create-dialog');
+    fireEvent.change(within(dialog).getByLabelText('快捷新建任务标题'), { target: { value: 'Message 成功提示任务' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '创建任务' }));
+
+    await waitFor(() => {
+      const toasts = Array.from(document.querySelectorAll('[data-slot="toast"][data-type="success"]'));
+      expect(toasts.some((t) => t.textContent?.includes('Message 成功提示任务'))).toBe(true);
+    });
+    await waitFor(() => expect(screen.queryByTestId('workspace-create-dialog')).toBeNull());
+    expect(container.querySelector('[data-testid="workspace-workbench"] > [role="status"]')).toBeNull();
+  });
+
+  it('项目进度摘要中所有项目名可点击查看项目详情', async () => {
+    const mock = makeWorkspaceFetcher();
+    render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    const projectList = await screen.findByTestId('workspace-project-list');
+    await waitFor(() => expect(within(projectList).getByRole('button', { name: 'Beta 运营' })).toBeTruthy());
+    expect(within(projectList).getByRole('button', { name: '默认工作区项目' })).toBeTruthy();
+    expect(within(projectList).getByRole('button', { name: 'Alpha 发布' })).toBeTruthy();
+
+    fireEvent.click(within(projectList).getByRole('button', { name: 'Beta 运营' }));
+    const dialog = await screen.findByTestId('project-detail-dialog');
+    await waitFor(() => expect(within(dialog).getByText('Beta 运营')).toBeTruthy());
+    expect(screen.getByTestId('project-detail-stats').textContent).toContain('任务总数');
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }));
+    await waitFor(() => expect(screen.queryByTestId('project-detail-dialog')).toBeNull());
   });
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
 
 import { NotificationCenterView } from '../src/frontend/components/NotificationCenterView';
 
@@ -65,14 +66,23 @@ function makeCenterFetcher() {
   return { fetcher, calls };
 }
 
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); toastManager.close(); });
 
 describe('NotificationCenterView 消息中心（Pactor 组件）', () => {
   it('分类切换、仅看未读、单条已读、稍后处理与全部已读', async () => {
     const { fetcher, calls } = makeCenterFetcher();
-    render(<NotificationCenterView fetcher={fetcher} />);
+    render(<><Toaster /><NotificationCenterView fetcher={fetcher} /></>);
 
     await screen.findByTestId('notification-center-view');
+    const header = screen.getByTestId('messages-header');
+    expect(header.tagName).toBe('HEADER');
+    expect(header.classList.contains('app-sticky-head')).toBe(true);
+    expect(within(header).getByRole('heading', { name: '消息中心' })).toBeTruthy();
+    expect(header.querySelector('[data-testid="notification-category-filter"]')).toBeNull();
+    const filterBlock = screen.getByTestId('messages-filters');
+    expect(filterBlock.previousElementSibling).toBe(header);
+    expect(filterBlock.contains(screen.getByTestId('notification-category-filter'))).toBe(true);
+    expect(header.querySelector('[data-notification-id]')).toBeNull();
     await waitFor(() => expect(document.querySelectorAll('[data-notification-id]').length).toBe(2));
 
     // 分类切到 提及
@@ -101,14 +111,18 @@ describe('NotificationCenterView 消息中心（Pactor 组件）', () => {
   it('订阅偏好面板开关与保存、打开任务回调并标记已读', async () => {
     const { fetcher, calls } = makeCenterFetcher();
     const onOpenTask = vi.fn();
-    render(<NotificationCenterView fetcher={fetcher} onOpenTask={onOpenTask} />);
+    render(<><Toaster /><NotificationCenterView fetcher={fetcher} onOpenTask={onOpenTask} /></>);
 
     await waitFor(() => expect(document.querySelector('[data-notification-id="nt-1"]')).not.toBeNull());
 
     fireEvent.click(screen.getByRole('button', { name: '订阅偏好' }));
+    const prefsPanel = await screen.findByTestId('notification-prefs-panel');
+    expect(prefsPanel.querySelectorAll('.notif-pref-row')).toHaveLength(5);
     await screen.findByText('保存订阅偏好');
+    expect((screen.getByRole('button', { name: '保存订阅偏好' }) as HTMLButtonElement).disabled).toBe(true);
     const mentionSwitch = await screen.findByRole('switch', { name: '提及通知' });
     fireEvent.click(mentionSwitch);
+    expect((screen.getByRole('button', { name: '保存订阅偏好' }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: '保存订阅偏好' }));
     await screen.findByText('订阅偏好已保存');
     const put = calls.find((c) => c.method === 'PUT' && c.url.includes('/preferences'));

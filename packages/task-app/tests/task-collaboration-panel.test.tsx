@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
 
 import { TaskCollaborationPanel } from '../src/frontend/components/TaskCollaborationPanel';
 
@@ -99,12 +100,12 @@ function makePanelFetcher(opts?: { seedComments?: Item[]; wakeOnBody?: string })
   return { fetcher, calls };
 }
 
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); toastManager.close(); });
 
 describe('TaskCollaborationPanel 评论/关注/活动面板', () => {
-  it('发表评论带提及、回复、编辑与历史查看、软删除占位', async () => {
+  it('发表评论带提及、回复（可取消）、编辑与历史查看、软删除占位并弹 Message 成功提示', async () => {
     const { fetcher, calls } = makePanelFetcher();
-    render(<TaskCollaborationPanel taskId="t-1" fetcher={fetcher} />);
+    render(<><Toaster /><TaskCollaborationPanel taskId="t-1" fetcher={fetcher} /></>);
 
     await screen.findByTestId('task-collaboration-panel');
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/comments'))).toBe(true));
@@ -120,10 +121,17 @@ describe('TaskCollaborationPanel 评论/关注/活动面板', () => {
     const createCall = calls.find((c) => c.url.endsWith('/comments') && c.method === 'POST');
     expect(String(createCall?.body?.body)).toContain('@u-2');
 
-    // 回复
+    // 回复：先验证取消按钮收起回复框并清空草稿
     const row1 = document.querySelector('[data-comment-id="cm-1"]') as HTMLElement;
     fireEvent.click(within(row1).getByRole('button', { name: '回复' }));
-    fireEvent.change(within(row1).getByLabelText('回复内容'), { target: { value: '这是回复' } });
+    fireEvent.change(within(row1).getByLabelText('回复内容'), { target: { value: '这条草稿应当被取消清空' } });
+    fireEvent.click(within(row1).getByRole('button', { name: '取消' }));
+    expect(within(row1).queryByLabelText('回复内容')).toBeNull();
+
+    fireEvent.click(within(row1).getByRole('button', { name: '回复' }));
+    const reopenedReply = within(row1).getByLabelText('回复内容') as HTMLTextAreaElement;
+    expect(reopenedReply.value).toBe('');
+    fireEvent.change(reopenedReply, { target: { value: '这是回复' } });
     fireEvent.click(within(row1).getByRole('button', { name: '发表回复' }));
     await screen.findByText('这是回复');
 
@@ -138,8 +146,16 @@ describe('TaskCollaborationPanel 评论/关注/活动面板', () => {
     expect(screen.getByText('第一版正文 **重点** @u-2')).toBeTruthy();
 
     // 软删除 -> 占位展示
-    fireEvent.click(within(row1).getByRole('button', { name: '删除' }));
-    await within(row1).findByText('该评论已删除');
+    fireEvent.click(within(row1).getAllByRole('button', { name: '删除' }).find((el) => el.tagName === 'BUTTON')!);
+    const pcBox = (document.querySelector('[data-slot="popconfirm-title"]') as HTMLElement)?.closest('[data-slot="popover-content"]') as HTMLElement;
+    expect(pcBox).toBeTruthy();
+    fireEvent.click(within(pcBox).getByRole('button', { name: '删除' }));
+    await waitFor(() => expect(document.querySelector('[data-comment-id="cm-1"]')).toBeNull());
+    expect(screen.queryByText('该评论已删除')).toBeNull();
+    await waitFor(() => {
+      const toasts = Array.from(document.querySelectorAll('[data-slot="toast"][data-type="success"]'));
+      expect(toasts.some((t) => t.textContent?.includes('评论已删除'))).toBe(true);
+    });
     // 回复内容仍保留
     expect(screen.getByText('这是回复')).toBeTruthy();
   });

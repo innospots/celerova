@@ -10,6 +10,7 @@ pages:
   - { id: milestones, path: /milestones, title: 里程碑, version: 1, public: true }
   - { id: messages, path: /messages, title: 消息, version: 1, public: true }
   - { id: members, path: /members, title: 成员, version: 1, public: true }
+  - { id: task-detail, path: /tasks/detail, title: 任务详情, version: 1, public: true }
 
 menus:
   - { id: workspace, type: page, pageId: workspace, path: /workspace, title: 工作台, icon: gauge, public: true }
@@ -20,3 +21,4 @@ menus:
   - { id: members, type: page, pageId: members, path: /members, title: 成员, icon: users, public: true }
   - { id: task-settings, type: page, pageId: "pactor-app-task-app:settings", path: /tasks/settings, title: 设置, icon: settings, public: true }
   - { id: themes, type: page, pageId: themes, path: /settings/themes, title: 主题设置, icon: palette, public: true, hidden: true }
+  - { id: task-detail, type: page, pageId: task-detail, path: /tasks/detail, title: 任务详情, icon: file-text, public: true, hidden: true }

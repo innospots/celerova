@@ -4,6 +4,8 @@ import type { AppearanceSettings } from "@pactor-app/appearance";
 import { fileSettingsStore } from "@pactor-app/appearance/server";
 import { SkinHeadScript } from "@pactor-app/shell/client";
 
+import { AppToaster } from "../frontend/AppToaster";
+
 import "./globals.css";
 // 聚合样式入口（ui → blocks → chart → chat）：模块页面
 // 使用 chart 组件，必须引入聚合样式而不是仅 ui 分表。
@@ -44,6 +46,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-zinc-50 text-zinc-900">
         {children}
+        <AppToaster />
       </body>
     </html>
   );

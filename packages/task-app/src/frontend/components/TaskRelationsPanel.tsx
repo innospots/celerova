@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Input, Segmented } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Input, Message, Popconfirm, Segmented } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -166,11 +166,11 @@ export function TaskRelationsPanel(props: {
     <div data-testid="task-relations-panel">
       <Card title="父子与依赖关系" description="父子与依赖不成环；跨项目关联需双方可见。依赖信息用于提示，不自动阻断普通状态流转。">
         <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
-          {error && <div role="alert" style={{ fontSize: 13, color: 'var(--destructive, #dc2626)' }}>{error}</div>}
-          {notice && <div style={{ fontSize: 12 }}>{notice}</div>}
+          {error ? <Message content={error} variant="error" /> : null}
+          {notice ? <Message content={notice} variant="success" /> : null}
 
           <div style={{ display: 'grid', gap: 6 }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 14 }}>
               <strong>父任务：</strong><span>{parentLabel}</span>
               {taskInfo?.parentId && <Button text="清除父任务" size="small" onClick={() => void handleSetParent(null)} />}
             </div>
@@ -185,7 +185,7 @@ export function TaskRelationsPanel(props: {
           </div>
 
           <div style={{ display: 'grid', gap: 6, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-            <strong style={{ fontSize: 13 }}>直接子任务（已完成 {childSummary.doneCount}/{childSummary.totalCount}）</strong>
+            <strong style={{ fontSize: 14 }}>直接子任务（已完成 {childSummary.doneCount}/{childSummary.totalCount}）</strong>
             <div data-testid="children-list" style={{ display: 'grid', gap: 4 }}>
               {children.length === 0 ? (
                 <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>暂无子任务</span>
@@ -200,9 +200,9 @@ export function TaskRelationsPanel(props: {
 
           <div style={{ display: 'grid', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <strong style={{ fontSize: 13 }}>依赖与关联</strong>
+              <strong style={{ fontSize: 14 }}>依赖与关联</strong>
               {unmetCount > 0 && <Badge text={`前置未完成 ${unmetCount} 项`} variant="destructive" />}
-              {hasHiddenDeps && <span style={{ fontSize: 11, color: 'var(--muted-foreground)' }}>（含不可见前置依赖）</span>}
+              {hasHiddenDeps && <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>（含不可见前置依赖）</span>}
             </div>
 
             <div style={{ display: 'grid', gap: 4, fontSize: 12 }}>
@@ -213,7 +213,16 @@ export function TaskRelationsPanel(props: {
                 <div key={d.relationId} data-relation-id={d.relationId} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span>{d.title}</span>
                   <Badge text={STATUS_LABELS[d.statusCategory] ?? d.statusCategory} variant="outline" />
-                  <Button text="移除关系" size="small" onClick={() => void handleRemoveRelation(d)} />
+                  <Popconfirm
+                    title="确认移除该关联关系？"
+                    description="仅解除任务间的关联关系，不会删除任务本身。"
+                    confirmText="移除"
+                    cancelText="取消"
+                    danger
+                    onConfirm={() => void handleRemoveRelation(d)}
+                  >
+                    <Button text="移除关系" size="small" />
+                  </Popconfirm>
                 </div>
               ))}
             </div>

@@ -1,6 +1,10 @@
 'use client';
 
-import { Badge, Button, Card, Checkbox, Empty, Input, Segmented, Tag } from '@pactor-app/ui/components';
+import { Badge, Button, Checkbox, DatePicker, Empty, Input, Message, Popconfirm, Segmented, Select, Statistic, Tag, Text, Textarea } from '@pactor-app/ui/components';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@pactor-app/ui/ui';
+import { DataTable, type DataTableColumn, type DataTableRow, type DataTableTagTone } from '@pactor-pro/components';
+
+import { ProjectDetailDialog } from './ProjectDetailDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -29,6 +33,49 @@ const HEALTH_BADGE_VARIANT: Record<string, string> = {
   blocked: 'destructive',
 };
 
+const HEALTH_TAG_COLORS: Record<string, 'success' | 'warning' | 'error' | 'default'> = {
+  normal: 'success',
+  risk: 'warning',
+  overdue: 'error',
+  blocked: 'error',
+};
+
+const LIFECYCLE_TAG_COLORS: Record<string, 'info' | 'warning' | 'success' | 'default' | 'error'> = {
+  not_started: 'default',
+  active: 'info',
+  pending_acceptance: 'warning',
+  achieved: 'success',
+  canceled: 'default',
+};
+
+const TASK_STATUS_TAG_COLORS: Record<string, 'info' | 'warning' | 'success' | 'error' | 'default'> = {
+  todo: 'default',
+  active: 'info',
+  waiting: 'warning',
+  review: 'warning',
+  blocked: 'error',
+  done: 'success',
+  canceled: 'default',
+};
+
+function formatHealthReason(raw: string): string {
+  const [code, count] = raw.split(':');
+  switch (code) {
+    case 'overdue_tasks':
+      return `逾期任务 ${count ?? 0} 项`;
+    case 'blocked_tasks':
+      return `阻塞任务 ${count ?? 0} 项`;
+    case 'unexempted_canceled_tasks':
+      return `未豁免的已取消任务 ${count ?? 0} 项`;
+    case 'milestone_target_overdue':
+      return '里程碑目标日期已逾期';
+    case 'target_date_within_7_days':
+      return '目标日期临近（7 天内到期）';
+    default:
+      return raw;
+  }
+}
+
 const CATEGORY_LABELS: Record<string, string> = {
   todo: '待处理',
   active: '进行中',
@@ -37,6 +84,27 @@ const CATEGORY_LABELS: Record<string, string> = {
   blocked: '阻塞',
   done: '已完成',
   canceled: '已取消',
+};
+
+const MS_COLUMNS: DataTableColumn[] = [
+  { key: 'title', label: '里程碑', type: 'title', width: 240, fixed: 'left', editable: false },
+  { key: 'project', label: '所属项目', type: 'link', width: 150, editable: false },
+  { key: 'lifecycle', label: '状态', type: 'tag', width: 110, options: Object.values(LIFECYCLE_LABELS), editable: false },
+  { key: 'health', label: '健康度', type: 'tag', width: 110, options: Object.values(HEALTH_LABELS), editable: false },
+  { key: 'progress', label: '任务进度', type: 'text', width: 160, editable: false },
+  { key: 'targetDay', label: '目标日期', type: 'text', width: 130, editable: false },
+];
+
+const MS_TAG_TONES: Record<string, DataTableTagTone> = {
+  未开始: 'gray',
+  推进中: 'blue',
+  待验收: 'amber',
+  已达成: 'green',
+  已取消: 'gray',
+  正常: 'green',
+  风险: 'amber',
+  逾期: 'pink',
+  阻塞: 'pink',
 };
 
 interface MilestoneSummary {
@@ -113,6 +181,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
   const [filterLifecycle, setFilterLifecycle] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
   const [listError, setListError] = useState('');
+  const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -227,6 +296,28 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
     setDetailError('');
     setNotice('');
     void loadDetailTasks(m.id, '').catch((err: unknown) => setDetailError(err instanceof Error ? err.message : String(err)));
+  };
+
+  const handleMsTableClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    const anchor = target.closest('a');
+    if (anchor) {
+      const href = anchor.getAttribute('href') ?? '';
+      if (href.includes('projectId=')) {
+        e.preventDefault();
+        const pid = new URL(href, window.location.origin).searchParams.get('projectId');
+        if (pid) setDetailProjectId(pid);
+      }
+      return;
+    }
+    const titleNode = target.closest('.pactor-agent-table__title');
+    if (titleNode) {
+      const tr = titleNode.closest('tr[data-row]');
+      const rowId = tr?.getAttribute('data-row');
+      const m = milestones.find((x) => x.id === rowId);
+      if (m) openDetail(m);
+    }
   };
 
   const refreshCurrent = useCallback(async () => {
@@ -410,304 +501,424 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
 
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name ?? id;
   const filteredMilestones = filterLifecycle ? milestones.filter((m) => m.lifecycle === filterLifecycle) : milestones;
+  const msTableRows: DataTableRow[] = filteredMilestones.map((m) => ({
+    id: m.id,
+    title: m.title,
+    project: { label: projectName(m.projectId), href: `/projects?projectId=${encodeURIComponent(m.projectId)}&detail=1` },
+    lifecycle: LIFECYCLE_LABELS[m.lifecycle] ?? m.lifecycle,
+    health: HEALTH_LABELS[m.health.level] ?? m.health.level,
+    progress:
+      m.summary.completionRate === null
+        ? `暂无任务（${m.summary.completedCount}/${m.summary.effectiveTotal}）`
+        : `${Math.round(m.summary.completionRate * 100)}% · ${m.summary.completedCount}/${m.summary.effectiveTotal}`,
+    targetDay: m.targetDay ?? '未设置',
+  }));
   const memberIds = new Set(memberTasks.map((t) => t.id));
   const candidates = projectCandidates.filter((t) => !memberIds.has(t.id));
 
   return (
     <div data-testid="milestones-view" style={{ display: 'grid', gap: 16 }}>
-      <Card
-        title="里程碑"
-        description="独立阶段目标与验收机制：显式归集项目内任务，进度按有效任务口径计算，健康度与生命周期独立。"
-        extra={
-          <span data-testid="open-create-milestone">
-            <Button text="新建里程碑" variant="primary" onClick={() => setCreateOpen((v) => !v)} />
-          </span>
-        }
-      >
-        <div style={{ display: 'grid', gap: 12 }}>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div data-testid="milestone-project-filter">
-              <Segmented
-                options={[{ label: '全部项目', value: '' }, ...projects.map((p) => ({ label: p.name, value: p.id }))]}
-                value={filterProjectId}
-                onChange={(v) => setFilterProjectId(String(v))}
-              />
+      <header data-testid="milestones-header" className="ledger-page-head app-sticky-head">
+        <h1 className="ledger-page-title">里程碑</h1>
+        <span data-testid="open-create-milestone">
+          <Button text="新建里程碑" variant="primary" size="small" onClick={() => setCreateOpen((v) => !v)} />
+        </span>
+      </header>
+
+      <section data-testid="milestones-filters" className="ledger-soft-panel app-filter-block" aria-label="里程碑筛选">
+        <div data-testid="milestone-project-filter">
+          <Segmented
+            options={[{ label: '全部项目', value: '' }, ...projects.map((p) => ({ label: p.name, value: p.id }))]}
+            value={filterProjectId}
+            onChange={(v) => setFilterProjectId(String(v))}
+          />
+        </div>
+        <div data-testid="milestone-lifecycle-filter">
+          <Segmented
+            options={[{ label: '全部状态', value: '' }, ...Object.entries(LIFECYCLE_LABELS).map(([value, label]) => ({ value, label }))]}
+            value={filterLifecycle}
+            onChange={(v) => setFilterLifecycle(String(v))}
+          />
+        </div>
+        <Checkbox label="包含已归档" value={includeArchived} onChange={setIncludeArchived} />
+      </section>
+
+      <div className="milestones-list-block" style={{ display: 'grid', gap: 12, minWidth: 0 }}>
+        {notice ? <Message content={notice} variant="success" /> : null}
+        {listError ? <Message content={listError} variant="error" /> : null}
+
+        <div data-testid="milestones-table" onClick={handleMsTableClick} style={{ minWidth: 0 }}>
+          <DataTable
+            title="里程碑列表"
+            columns={MS_COLUMNS}
+            rows={msTableRows}
+            tagTones={MS_TAG_TONES}
+            editable={false}
+            paginate={false}
+            exportable={false}
+            emptyState={{ title: '暂无符合条件的里程碑', description: '可点击右上角新建里程碑。' }}
+            onRowOpen={(row) => {
+              const m = filteredMilestones.find((x) => x.id === String(row.id));
+              if (m) openDetail(m);
+            }}
+          />
+        </div>
+      </div>
+
+      <Drawer open={createOpen} handleOnly onOpenChange={(open: boolean) => { if (!open) setCreateOpen(false); }} direction="right">
+        <DrawerContent className="milestone-drawer" data-testid="create-milestone-drawer">
+          <DrawerHeader>
+            <DrawerTitle>新建里程碑</DrawerTitle>
+          </DrawerHeader>
+          <div className="milestone-drawer-body">
+            <div className="ms-form" data-testid="create-milestone-panel">
+              <div className="ms-field">
+                <label className="ms-label" htmlFor="ms-create-title">里程碑名称<span className="ms-required">*</span></label>
+                <Input id="ms-create-title" ariaLabel="里程碑名称" size="middle" value={cTitle} onChange={setCTitle} placeholder="例如：V1.2 正式发布" maxLength={80} />
+              </div>
+
+              <div className="ms-form-row">
+                <div className="ms-field">
+                  <label className="ms-label" htmlFor="ms-create-project">所属项目</label>
+                  <Select
+                    id="ms-create-project"
+                    options={projects.length === 0 ? [{ label: '默认项目', value: 'proj-default' }] : projects.map((p) => ({ label: p.name, value: p.id }))}
+                    value={cProjectId}
+                    allowClear={false}
+                    onChange={(v) => setCProjectId(String(v))}
+                  />
+                </div>
+                <div className="ms-field">
+                  <label className="ms-label" htmlFor="ms-create-owner">负责人</label>
+                  <Select
+                    id="ms-create-owner"
+                    options={[{ label: '默认为我（不指定）', value: '__self__' }, ...members.map((m) => ({ label: m.name, value: m.id }))]}
+                    value={cOwnerId || '__self__'}
+                    allowClear={false}
+                    onChange={(v) => setCOwnerId(String(v) === '__self__' ? '' : String(v))}
+                  />
+                </div>
+              </div>
+
+              <div className="ms-form-row">
+                <div className="ms-field">
+                  <label className="ms-label" htmlFor="ms-create-target-day">目标日期</label>
+                  <DatePicker id="ms-create-target-day" size="middle" value={cTargetDay || undefined} onChange={(v) => setCTargetDay(v ?? '')} placeholder="选择目标日期（可留空）" allowClear />
+                  <p className="ms-hint">点击日历选择目标日期，可留空不设置</p>
+                </div>
+                <div className="ms-field">
+                  <span className="ms-label">验收方式</span>
+                  <Segmented
+                    fullWidth
+                    options={[{ label: '人工确认达成', value: 'manual' }, { label: '自动达成', value: 'auto' }]}
+                    value={cMode}
+                    onChange={(v) => setCMode(v as 'manual' | 'auto')}
+                  />
+                  <p className="ms-hint">自动达成需满足验收口径全部完成</p>
+                </div>
+              </div>
+
+              <div className="ms-field">
+                <label className="ms-label" htmlFor="ms-create-goal">目标说明</label>
+                <Textarea id="ms-create-goal" rows={2} autoSize={{ minRows: 2, maxRows: 5 }} value={cGoal} onChange={setCGoal} placeholder="简要说明该里程碑要达成的业务或交付目标（可选）" />
+              </div>
+
+              <div className="ms-field">
+                <label className="ms-label" htmlFor="ms-create-criteria">验收标准</label>
+                <Textarea id="ms-create-criteria" rows={3} autoSize={{ minRows: 3, maxRows: 7 }} value={cCriteria} onChange={setCCriteria} placeholder="列出验收通过的明确条件、交付物或质量指标（可选）" />
+              </div>
+
+              {createError ? <Message content={createError} variant="error" /> : null}
             </div>
-            <div data-testid="milestone-lifecycle-filter">
-              <Segmented
-                options={[{ label: '全部状态', value: '' }, ...Object.entries(LIFECYCLE_LABELS).map(([value, label]) => ({ value, label }))]}
-                value={filterLifecycle}
-                onChange={(v) => setFilterLifecycle(String(v))}
-              />
-            </div>
-            <Checkbox label="包含已归档" value={includeArchived} onChange={setIncludeArchived} />
           </div>
+          <div className="milestone-drawer-footer">
+            <Button text="取消" size="middle" onClick={() => setCreateOpen(false)} />
+            <Button text="创建里程碑" size="middle" variant="primary" disabled={!cTitle.trim()} onClick={() => void handleCreate()} />
+          </div>
+        </DrawerContent>
+      </Drawer>
 
-          {notice && <div role="status" style={{ fontSize: 13 }}>{notice}</div>}
-          {listError && <div role="alert">{listError}</div>}
+      <Drawer
+        open={Boolean(selected)}
+        handleOnly
+        onOpenChange={(open: boolean) => {
+          if (!open) {
+            setSelected(null);
+            setEditOpen(false);
+          }
+        }}
+        direction="right"
+      >
+        {selected ? (
+          <DrawerContent data-testid="milestone-detail" className="milestone-drawer">
+            <DrawerHeader>
+              <div className="milestone-drawer-title-row">
+                <DrawerTitle className="ms-detail-title">{selected.title}</DrawerTitle>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Tag text={LIFECYCLE_LABELS[selected.lifecycle] ?? selected.lifecycle} color={LIFECYCLE_TAG_COLORS[selected.lifecycle] ?? 'default'} />
+                  <Tag text={`健康度：${HEALTH_LABELS[selected.health.level] ?? selected.health.level}`} color={HEALTH_TAG_COLORS[selected.health.level] ?? 'default'} />
+                </div>
+              </div>
+            </DrawerHeader>
 
-          {filteredMilestones.length === 0 ? (
-            <Empty title="暂无符合条件的里程碑" description="可点击右上角新建里程碑。" />
-          ) : (
-            <div style={{ display: 'grid', gap: 10 }}>
-              {filteredMilestones.map((m) => (
-                <div
-                  key={m.id}
-                  data-milestone-row={m.id}
-                  style={{
-                    border: selected?.id === m.id ? '2px solid var(--primary)' : '1px solid var(--border)',
-                    borderRadius: 10, padding: 12, display: 'grid', gap: 8,
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <Button text={m.title} variant="link" onClick={() => openDetail(m)} />
-                      <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{projectName(m.projectId)}</span>
-                      <Badge text={LIFECYCLE_LABELS[m.lifecycle] ?? m.lifecycle} variant="outline" />
-                      <Badge
-                        text={`健康度：${HEALTH_LABELS[m.health.level] ?? m.health.level}`}
-                        variant={(HEALTH_BADGE_VARIANT[m.health.level] ?? 'default') as 'default' | 'secondary' | 'outline' | 'destructive'}
-                      />
+            <div className="milestone-drawer-body">
+              <div className="ms-detail-stack">
+                {detailError ? <Message content={detailError} variant="error" /> : null}
+
+                {!selected.archivedAt ? (
+                  <div className="ms-detail-action-bar">
+                    <div className="ms-action-group">
+                      {nextTransitions(selected.lifecycle).map((t) => (
+                        <Button key={t.next} text={t.label} size="middle" variant={t.next === 'achieved' ? 'primary' : 'default'} onClick={() => void runLifecycleChange(t.next)} />
+                      ))}
                     </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
+                    <div className="ms-action-group">
                       <Button
-                        text="编辑"
+                        text="编辑信息"
+                        size="middle"
+                        variant="default"
                         onClick={() => {
-                          openDetail(m);
-                          setEditOpen(true);
-                          setEditTitle(m.title);
-                          setEditTargetDay(m.targetDay ?? '');
+                          setEditOpen((v) => !v);
+                          setEditTitle(selected.title);
+                          setEditTargetDay(selected.targetDay ?? '');
                         }}
                       />
-                      {!m.archivedAt && <Button text="归档" onClick={() => void handleArchive(m)} />}
+                      <Popconfirm
+                        title={`确认归档里程碑「${selected.title}」？`}
+                        description="归档后不再计入默认列表，已关联的任务不会被删除。"
+                        confirmText="归档"
+                        cancelText="取消"
+                        danger
+                        onConfirm={() => void handleArchive(selected)}
+                      >
+                        <Button text="归档" size="middle" />
+                      </Popconfirm>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13, color: 'var(--muted-foreground)' }}>
-                    <span>目标日期：{m.targetDay ?? '未设置'}</span>
-                    <span>
-                      {m.summary.completionRate === null
-                        ? `暂无任务（${m.summary.completedCount}/${m.summary.effectiveTotal}）`
-                        : `进度 ${Math.round(m.summary.completionRate * 100)}% · ${m.summary.completedCount}/${m.summary.effectiveTotal}`}
-                    </span>
-                    <span>逾期任务：{m.summary.overdueCount}</span>
-                    <span>阻塞：{m.summary.byCategory.blocked ?? 0}</span>
-                    {m.summary.unexemptedCanceledCount > 0 && <span>未豁免取消：{m.summary.unexemptedCanceledCount}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
+                ) : null}
 
-      {createOpen && (
-        <Card title="新建里程碑">
-          <div style={{ display: 'grid', gap: 12 }} data-testid="create-milestone-panel">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
-              <label style={{ display: 'grid', gap: 4 }}>
-                里程碑名称 *
-                <Input ariaLabel="里程碑名称" value={cTitle} onChange={setCTitle} placeholder="如 V1.2 发布" />
-              </label>
-              <div style={{ display: 'grid', gap: 4 }}>
-                <span style={{ fontSize: 13 }}>目标日期（可选，YYYY-MM-DD）</span>
-                <Input ariaLabel="里程碑目标日期" value={cTargetDay} onChange={setCTargetDay} placeholder="YYYY-MM-DD" />
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: 13 }}>所属项目</span>
-              <Segmented
-                options={projects.length === 0 ? [{ label: '默认项目', value: 'proj-default' }] : projects.map((p) => ({ label: p.name, value: p.id }))}
-                value={cProjectId}
-                onChange={(v) => setCProjectId(String(v))}
-              />
-              <span style={{ fontSize: 13 }}>负责人</span>
-              <Segmented
-                options={[{ label: '默认为我', value: '' }, ...members.map((m) => ({ label: m.name, value: m.id }))]}
-                value={cOwnerId}
-                onChange={(v) => setCOwnerId(String(v))}
-              />
-              <span style={{ fontSize: 13 }}>验收方式</span>
-              <Segmented
-                options={[{ label: '人工确认达成', value: 'manual' }, { label: '自动达成', value: 'auto' }]}
-                value={cMode}
-                onChange={(v) => setCMode(v as 'manual' | 'auto')}
-              />
-            </div>
-            <label style={{ display: 'grid', gap: 4 }}>
-              目标说明（可选）
-              <Input ariaLabel="里程碑目标说明" value={cGoal} onChange={setCGoal} />
-            </label>
-            <label style={{ display: 'grid', gap: 4 }}>
-              验收标准（可选）
-              <Input ariaLabel="里程碑验收标准" value={cCriteria} onChange={setCCriteria} />
-            </label>
-            {createError && <div role="alert">{createError}</div>}
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Button text="创建里程碑" variant="primary" onClick={() => void handleCreate()} />
-              <Button text="取消" onClick={() => setCreateOpen(false)} />
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {selected && (
-        <div data-testid="milestone-detail">
-        <Card
-          title={selected.title}
-          extra={
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <Badge text={LIFECYCLE_LABELS[selected.lifecycle] ?? selected.lifecycle} variant="default" />
-              <Badge text={`健康度：${HEALTH_LABELS[selected.health.level] ?? selected.health.level}`} variant="outline" />
-              <Button text="关闭详情" onClick={() => setSelected(null)} />
-            </div>
-          }
-        >
-          <div style={{ display: 'grid', gap: 14 }}>
-            <div style={{ fontSize: 13, color: 'var(--muted-foreground)', display: 'grid', gap: 4 }}>
-              <div>所属项目：{projectName(selected.projectId)} · 目标日期：{selected.targetDay ?? '未设置'} · 验收版本：{selected.acceptanceVersion ?? 1}</div>
-              {selected.goal && <div>目标：{selected.goal}</div>}
-              {selected.acceptanceCriteria && <div>验收标准：{selected.acceptanceCriteria}</div>}
-              {selected.health.reasons.length > 0 && <div>健康度依据：{selected.health.reasons.join('、')}</div>}
-              {selected.acceptanceSnapshot && (
-                <div data-testid="acceptance-snapshot-info">
-                  验收快照：第 {selected.acceptanceVersion ?? 1} 次验收冻结 {selected.acceptanceSnapshot.taskIds?.length ?? 0} 项任务（{selected.acceptanceSnapshot.achievedAt}）
-                </div>
-              )}
-            </div>
-
-            {detailError && <div role="alert">{detailError}</div>}
-
-            {!selected.archivedAt && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {nextTransitions(selected.lifecycle).map((t) => (
-                  <Button key={t.next} text={t.label} variant={t.next === 'achieved' ? 'primary' : 'default'} onClick={() => void runLifecycleChange(t.next)} />
-                ))}
-                <Button
-                  text="编辑信息"
-                  onClick={() => {
-                    setEditOpen((v) => !v);
-                    setEditTitle(selected.title);
-                    setEditTargetDay(selected.targetDay ?? '');
-                  }}
-                />
-              </div>
-            )}
-
-            {editOpen && !selected.archivedAt && (
-              <div style={{ border: '1px dashed var(--border)', padding: 12, borderRadius: 8, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
-                <label style={{ display: 'grid', gap: 4 }}>
-                  标题
-                  <Input ariaLabel="编辑里程碑标题" value={editTitle} onChange={setEditTitle} />
-                </label>
-                <label style={{ display: 'grid', gap: 4 }}>
-                  目标日期
-                  <Input ariaLabel="编辑里程碑目标日期" value={editTargetDay} onChange={setEditTargetDay} placeholder="YYYY-MM-DD" />
-                </label>
-                <Button text="保存里程碑修改" variant="primary" onClick={() => void handleSaveEdit()} />
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
-              <Button
-                text={`全部 ${selected.summary.effectiveTotal}`}
-                variant={categoryFilter === '' ? 'primary' : 'default'}
-                size="small"
-                onClick={() => { setCategoryFilter(''); void loadDetailTasks(selected.id, ''); }}
-              />
-              {Object.keys(CATEGORY_LABELS).map((cat) => (
-                <Button
-                  key={cat}
-                  text={`${CATEGORY_LABELS[cat]} ${selected.summary.byCategory[cat] ?? 0}`}
-                  variant={categoryFilter === cat ? 'primary' : 'default'}
-                  size="small"
-                  onClick={() => { setCategoryFilter(cat); void loadDetailTasks(selected.id, cat); }}
-                />
-              ))}
-              <span style={{ marginLeft: 8 }}>
-                完成率：{selected.summary.completionRate === null ? '暂无任务' : `${Math.round(selected.summary.completionRate * 100)}%`}
-              </span>
-              <span>逾期：{selected.summary.overdueCount}</span>
-              <span>未排期：{selected.summary.unscheduledCount}</span>
-              <span>未估算工作量：{selected.summary.unestimatedCount}</span>
-            </div>
-
-            <div style={{ display: 'grid', gap: 6 }}>
-              {displayTasks.length === 0 ? (
-                <Empty title="当前筛选下暂无成员任务" />
-              ) : (
-                displayTasks.map((t) => (
-                  <div key={t.id} data-milestone-task={t.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10, display: 'grid', gap: 6 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--muted-foreground)' }}>{t.code ?? t.id}</span>
-                        <strong>{t.title}</strong>
-                        <Badge text={CATEGORY_LABELS[t.statusCategory] ?? t.statusCategory} variant="outline" />
-                        {t.milestoneLink?.relationRole === 'primary' && <Badge text="主归属" variant="default" />}
-                        {t.milestoneLink && !t.milestoneLink.required && <Tag text="可选" />}
-                        {t.milestoneLink?.exempted && <Badge text={`已豁免（${t.milestoneLink.exemptReason}）`} variant="secondary" />}
-                        <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>截止：{t.dueDate ?? '未排期'}</span>
+                {editOpen && !selected.archivedAt && (
+                  <div data-testid="milestone-edit-panel" className="ms-edit-panel">
+                    <div className="ms-edit-panel-head">
+                      <strong className="ms-edit-title">编辑里程碑信息</strong>
+                      <Text size="small" type="secondary">仅修改基础信息，阶段变更请使用上方流转操作</Text>
+                    </div>
+                    <div className="ms-form-row">
+                      <div className="ms-field">
+                        <label className="ms-label" htmlFor="ms-edit-title">标题<span className="ms-required">*</span></label>
+                        <Input id="ms-edit-title" ariaLabel="编辑里程碑标题" size="middle" value={editTitle} onChange={setEditTitle} placeholder="输入里程碑名称" maxLength={80} />
                       </div>
-                      {!selected.archivedAt && selected.lifecycle !== 'achieved' && (
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          {t.milestoneLink?.relationRole !== 'primary' && (
-                            <Button text="设为主归属" size="small" onClick={() => void handleLinkPatch(t.id, { primary: true })} />
+                      <div className="ms-field">
+                        <label className="ms-label" htmlFor="ms-edit-target-day">目标日期</label>
+                        <DatePicker id="ms-edit-target-day" size="middle" value={editTargetDay || undefined} onChange={(v) => setEditTargetDay(v ?? '')} placeholder="选择目标日期" allowClear />
+                        <p className="ms-hint">从日历选择日期，悬停清除可设为不指定</p>
+                      </div>
+                    </div>
+                    <div className="ms-edit-actions">
+                      <Button text="取消编辑" size="middle" onClick={() => setEditOpen(false)} />
+                      <Button text="保存里程碑修改" size="middle" variant="primary" disabled={!editTitle.trim()} onClick={() => void handleSaveEdit()} />
+                    </div>
+                  </div>
+                )}
+
+                <section className="ms-detail-section" aria-label="目标与验收">
+                  <div className="ms-section-head">
+                    <h3 className="ms-section-title">目标与验收</h3>
+                    <Tag text={`验收版本 v${selected.acceptanceVersion ?? 1}`} color="default" />
+                  </div>
+
+                  <div className="ms-detail-stat-grid">
+                    <div className="ledger-stat-tile">
+                      <Statistic title="完成率" value={selected.summary.completionRate === null ? '—' : `${Math.round(selected.summary.completionRate * 100)}%`} />
+                    </div>
+                    <div className="ledger-stat-tile">
+                      <Statistic title="已完成 / 有效" value={`${selected.summary.completedCount}/${selected.summary.effectiveTotal}`} />
+                    </div>
+                    <div className="ledger-stat-tile">
+                      <Statistic title="逾期任务" value={selected.summary.overdueCount} />
+                    </div>
+                    <div className="ledger-stat-tile">
+                      <Statistic title="未排期" value={selected.summary.unscheduledCount} />
+                    </div>
+                  </div>
+
+                  {selected.health.reasons.length > 0 ? (
+                    <div className="ms-health-strip">
+                      <Tag text="健康提示" color="warning" />
+                      <span>{selected.health.reasons.map(formatHealthReason).join('；')}</span>
+                    </div>
+                  ) : null}
+
+                  <div className="ms-kv-list">
+                    <div className="ms-kv-row">
+                      <span className="ms-kv-label">所属项目</span>
+                      <div className="ms-kv-val">
+                        <Button className="ledger-link-btn" text={projectName(selected.projectId)} variant="link" size="small" onClick={() => setDetailProjectId(selected.projectId)} />
+                      </div>
+                    </div>
+                    <div className="ms-kv-row">
+                      <span className="ms-kv-label">目标日期</span>
+                      <div className="ms-kv-val ms-kv-inline">
+                        <span>{selected.targetDay ?? '未设置'}</span>
+                        {selected.health.isTargetOverdue ? <Tag text="已逾期" color="error" /> : null}
+                      </div>
+                    </div>
+                    <div className="ms-kv-row">
+                      <span className="ms-kv-label">目标说明</span>
+                      <span className="ms-kv-val">{selected.goal || '未填写目标说明'}</span>
+                    </div>
+                    <div className="ms-kv-row">
+                      <span className="ms-kv-label">验收标准</span>
+                      <span className="ms-kv-val">{selected.acceptanceCriteria || '未填写验收标准'}</span>
+                    </div>
+                  </div>
+
+                  {selected.acceptanceSnapshot ? (
+                    <div className="scheme-dialog-summary ms-snapshot-strip" data-testid="acceptance-snapshot-info">
+                      <span>{'第 ' + (selected.acceptanceVersion ?? 1) + ' 次验收已冻结快照 · 共 ' + (selected.acceptanceSnapshot.taskIds?.length ?? 0) + ' 项任务 · ' + selected.acceptanceSnapshot.achievedAt}</span>
+                    </div>
+                  ) : null}
+                </section>
+
+                <section className="ms-detail-section" aria-label="关联任务列表">
+                  <div className="ms-section-head">
+                    <h3 className="ms-section-title">关联任务</h3>
+                    <Tag text={`当前筛选 ${displayTasks.length} 项`} color="default" />
+                  </div>
+
+                  <div className="ms-seg-scroll">
+                    <Segmented
+                      options={[
+                        { label: `全部 ${selected.summary.effectiveTotal}`, value: '' },
+                        ...Object.keys(CATEGORY_LABELS).map((cat) => ({
+                          label: `${CATEGORY_LABELS[cat]} ${selected.summary.byCategory[cat] ?? 0}`,
+                          value: cat,
+                        })),
+                      ]}
+                      value={categoryFilter}
+                      onChange={(v) => { const next = String(v); setCategoryFilter(next); void loadDetailTasks(selected.id, next); }}
+                    />
+                  </div>
+
+                  <div className="ms-task-list">
+                    {displayTasks.length === 0 ? (
+                      <div className="ms-task-empty">
+                        <Empty title="当前筛选下暂无成员任务" />
+                      </div>
+                    ) : (
+                      displayTasks.map((t) => (
+                        <div key={t.id} data-milestone-task={t.id} className="ms-task-item">
+                          <div className="ms-task-top">
+                            <div className="ms-task-head-text">
+                              <strong className="ms-task-title">{t.title}</strong>
+                              <div className="ms-task-tags">
+                                <Tag text={CATEGORY_LABELS[t.statusCategory] ?? t.statusCategory} color={TASK_STATUS_TAG_COLORS[t.statusCategory] ?? 'default'} />
+                                {t.milestoneLink?.relationRole === 'primary' ? <Tag text="主归属" color="info" /> : null}
+                                {t.milestoneLink && !t.milestoneLink.required ? <Tag text="可选" color="default" /> : null}
+                                {t.milestoneLink?.exempted ? <Tag text="已豁免" color="default" /> : null}
+                              </div>
+                            </div>
+                            {!selected.archivedAt && selected.lifecycle !== 'achieved' && (
+                              <div className="ms-task-actions">
+                                {t.milestoneLink?.relationRole !== 'primary' && (
+                                  <Button text="设为主归属" size="small" onClick={() => void handleLinkPatch(t.id, { primary: true })} />
+                                )}
+                                {t.statusCategory === 'canceled' && !t.milestoneLink?.exempted && (
+                                  <Button text="豁免" size="small" onClick={() => { setExemptTargetId(t.id); setExemptReason(''); }} />
+                                )}
+                                <Popconfirm
+                                  title={`确认将「${t.title}」移出里程碑？`}
+                                  description="仅解除与当前里程碑的关联，任务本身不会被删除。"
+                                  confirmText="移出"
+                                  cancelText="取消"
+                                  danger
+                                  onConfirm={() => void handleRemoveTask(t.id)}
+                                >
+                                  <Button text="移出" size="small" />
+                                </Popconfirm>
+                              </div>
+                            )}
+                          </div>
+                          <div className="ms-task-meta">
+                            <span>{'编号 ' + (t.code ?? t.id)}</span>
+                            <span>{'截止 ' + (t.dueDate ?? '未排期')}</span>
+                            {t.milestoneLink?.exempted && t.milestoneLink.exemptReason ? <span>{'豁免原因：' + t.milestoneLink.exemptReason}</span> : null}
+                          </div>
+                          {exemptTargetId === t.id && (
+                            <div className="ms-exempt-editor">
+                              <div className="ms-exempt-input">
+                                <Input ariaLabel={`豁免原因 ${t.title}`} size="small" value={exemptReason} placeholder="填写豁免原因" onChange={setExemptReason} />
+                              </div>
+                              <Button text="确认豁免" variant="primary" size="small" onClick={() => { void handleLinkPatch(t.id, { exempted: true, exemptReason }).then(() => setExemptTargetId(null)); }} />
+                            </div>
                           )}
-                          {t.statusCategory === 'canceled' && !t.milestoneLink?.exempted && (
-                            <Button text="豁免" size="small" onClick={() => { setExemptTargetId(t.id); setExemptReason(''); }} />
-                          )}
-                          <Button text="移出" size="small" onClick={() => void handleRemoveTask(t.id)} />
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+
+                {!selected.archivedAt && selected.lifecycle !== 'achieved' && (
+                  <section className="ms-detail-section" aria-label="添加任务">
+                    <div className="ms-section-head">
+                      <h3 className="ms-section-title">添加任务</h3>
+                    </div>
+
+                    <div className="ms-add-subblock">
+                      <span className="ms-label">新建任务并加入</span>
+                      <div className="milestone-quick-row">
+                        <div className="milestone-quick-input">
+                          <Input ariaLabel="里程碑内新建任务标题" value={quickTitle} placeholder="输入新任务标题，创建后加入本里程碑" onChange={setQuickTitle} size="middle" onSearch={() => void handleQuickCreate()} />
+                        </div>
+                        <Button text="快速创建并加入" variant="primary" size="middle" onClick={() => void handleQuickCreate()} />
+                      </div>
+                    </div>
+
+                    <div className="ms-sub-divider" />
+
+                    <div className="ms-add-subblock">
+                      <div className="ms-add-sub-head">
+                        <span className="ms-label">从项目已有任务加入</span>
+                        <div className="ms-add-sub-actions">
+                          <Checkbox label="设为主归属" value={addPrimary} onChange={setAddPrimary} />
+                          <Button text="加入选中任务" size="middle" disabled={checkedCandidates.length === 0} onClick={() => void handleAddSelectedCandidates()} />
+                        </div>
+                      </div>
+                      {candidates.length === 0 ? (
+                        <p className="ms-candidate-empty">项目内暂无可加入的其他任务</p>
+                      ) : (
+                        <div className="ms-candidate-grid">
+                          {candidates.map((t) => (
+                            <div key={t.id} data-candidate-id={t.id} className="ms-candidate-item">
+                              <Checkbox
+                                label={t.title}
+                                value={checkedCandidates.includes(t.id)}
+                                onChange={(checked) =>
+                                  setCheckedCandidates((prev) => checked ? [...prev, t.id] : prev.filter((x) => x !== t.id))
+                                }
+                              />
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
-                    {exemptTargetId === t.id && (
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <Input ariaLabel={`豁免原因 ${t.title}`} value={exemptReason} placeholder="填写豁免原因" onChange={setExemptReason} />
-                        <Button text="确认豁免" variant="primary" size="small" onClick={() => { void handleLinkPatch(t.id, { exempted: true, exemptReason }).then(() => setExemptTargetId(null)); }} />
-                      </div>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-
-            {!selected.archivedAt && selected.lifecycle !== 'achieved' && (
-              <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 12 }}>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <Input ariaLabel="里程碑内新建任务标题" value={quickTitle} placeholder="输入新任务标题，创建后加入本里程碑" onChange={setQuickTitle} />
-                  <Button text="快速创建并加入" variant="primary" onClick={() => void handleQuickCreate()} />
-                </div>
-
-                <div style={{ display: 'grid', gap: 6 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>从项目已有任务加入</span>
-                    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                      <Checkbox label="设为主归属" value={addPrimary} onChange={setAddPrimary} />
-                      <Button text="加入选中任务" disabled={checkedCandidates.length === 0} onClick={() => void handleAddSelectedCandidates()} />
-                    </div>
-                  </div>
-                  {candidates.length === 0 ? (
-                    <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>项目内暂无可加入的其他任务</div>
-                  ) : (
-                    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                      {candidates.map((t) => (
-                        <div key={t.id} data-candidate-id={t.id}>
-                          <Checkbox
-                            label={t.title}
-                            value={checkedCandidates.includes(t.id)}
-                            onChange={(checked) =>
-                              setCheckedCandidates((prev) => checked ? [...prev, t.id] : prev.filter((x) => x !== t.id))
-                            }
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                  </section>
+                )}
               </div>
-            )}
-          </div>
-        </Card>
-        </div>
+            </div>
+            <div className="milestone-drawer-footer">
+              <Button text="关闭详情" size="middle" onClick={() => { setSelected(null); setEditOpen(false); }} />
+            </div>
+          </DrawerContent>
+        ) : null}
+      </Drawer>
+
+      {detailProjectId && (
+        <ProjectDetailDialog
+          projectId={detailProjectId}
+          fetcher={fetcher}
+          onClose={() => setDetailProjectId(null)}
+        />
       )}
     </div>
   );

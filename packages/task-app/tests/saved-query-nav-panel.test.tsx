@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
+
 import { SavedQueryNavPanel } from '../src/frontend/components/SavedQueryNavPanel';
 
 interface Call { url: string; method: string; body?: Record<string, unknown> }
@@ -74,13 +76,16 @@ function makeNavFetcher(opts?: { savedHealthy?: boolean }) {
   return { fetcher, calls };
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  toastManager.close();
+});
 
 describe('SavedQueryNavPanel 过滤标签与固定导航面板', () => {
   it('保存当前筛选并固定到导航、应用健康筛选回调、点击维度值映射过滤条件、取消固定', async () => {
     const { fetcher, calls } = makeNavFetcher();
     const onApplySpec = vi.fn();
-    render(<SavedQueryNavPanel activeFilter={{ kind: 'cond', fieldId: 'statusCategory', op: 'eq', value: 'todo' }} onApplySpec={onApplySpec} fetcher={fetcher} />);
+    render(<><Toaster /><SavedQueryNavPanel activeFilter={{ kind: 'cond', fieldId: 'statusCategory', op: 'eq', value: 'todo' }} onApplySpec={onApplySpec} fetcher={fetcher} /></>);
 
     await screen.findByTestId('saved-query-nav-panel');
     await waitFor(() => expect(document.querySelector('[data-sq-id="sq-1"]')).not.toBeNull());
@@ -120,15 +125,39 @@ describe('SavedQueryNavPanel 过滤标签与固定导航面板', () => {
   it('配置失效的过滤标签禁止应用并展示原因与失效徽标', async () => {
     const { fetcher } = makeNavFetcher({ savedHealthy: false });
     const onApplySpec = vi.fn();
-    render(<SavedQueryNavPanel activeFilter={undefined} onApplySpec={onApplySpec} fetcher={fetcher} />);
+    const { container } = render(<><Toaster /><SavedQueryNavPanel activeFilter={undefined} onApplySpec={onApplySpec} fetcher={fetcher} /></>);
 
     await waitFor(() => expect(document.querySelector('[data-sq-id="sq-1"]')).not.toBeNull());
     expect(screen.getAllByText('配置失效').length).toBeGreaterThanOrEqual(1);
 
     const sq1Row = document.querySelector('[data-sq-id="sq-1"]') as HTMLElement;
     fireEvent.click(within(sq1Row).getByRole('button', { name: '我的高优筛选' }));
-    await screen.findByRole('alert');
-    expect(screen.getByRole('alert').textContent).toContain('配置已失效');
+    await waitFor(() => {
+      const errorToasts = Array.from(document.querySelectorAll('[data-slot="toast"][data-type="error"]'));
+      expect(errorToasts.some((el) => el.textContent?.includes('配置已失效'))).toBe(true);
+    });
+    expect(container.querySelector('[data-slot="message"]')).toBeTruthy();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(onApplySpec).not.toHaveBeenCalled();
+  });
+
+  it('删除过滤标签使用 Popconfirm，确认后才发送 DELETE', async () => {
+    const { fetcher, calls } = makeNavFetcher();
+    render(<><Toaster /><SavedQueryNavPanel activeFilter={undefined} onApplySpec={vi.fn()} fetcher={fetcher} /></>);
+
+    const sq1Row = await waitFor(() => {
+      const el = document.querySelector('[data-sq-id="sq-1"]') as HTMLElement;
+      expect(el).toBeTruthy();
+      return el;
+    });
+
+    fireEvent.click(within(sq1Row).getAllByRole('button', { name: '删除' }).find((el) => el.tagName === 'BUTTON')!);
+    const pcTitle = document.querySelector('[data-slot="popconfirm-title"]') as HTMLElement;
+    expect(pcTitle?.textContent).toContain('我的高优筛选');
+    expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('saved-queries'))).toBe(false);
+
+    const pcBox = pcTitle.closest('[data-slot="popover-content"]') as HTMLElement;
+    fireEvent.click(within(pcBox).getByRole('button', { name: '删除' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v1/saved-queries/sq-1')).toBe(true));
   });
 });

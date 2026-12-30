@@ -1,11 +1,11 @@
 ---
 name: Celerova
-description: 面向人和 Bot 的轻量任务协作工作台（基于 Pactor UI / Pactor Shell 的中性扁平操作台视觉体系）
+description: 面向人和 Agent/Bot 协同的柔光圆角操作台（参考 AI Workforce 视觉语言：雾灰画布、柔光白卡、胶囊控件、淡彩状态胶囊与彩色进度线）
 colors:
   primary: "#171717"
   primary-foreground: "#fafafa"
   background: "#ffffff"
-  surface-canvas: "#fafafa"
+  surface-canvas: "#eef0f3"
   foreground: "#0a0a0a"
   muted: "#f5f5f5"
   muted-foreground: "#737373"
@@ -47,11 +47,25 @@ typography:
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.5
+  pageTitle:
+    fontFamily: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 500
+    lineHeight: 1.15
+  pageTitleCompact:
+    fontFamily: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+    fontSize: "1.625rem"
+    fontWeight: 500
+    lineHeight: 1.2
 rounded:
   sm: "6px"
+  compact: "10px"
   md: "8px"
-  lg: "10px"
-  xl: "12px"
+  lg: "12px"
+  xl: "16px"
+  softPanel: "20px"
+  panel: "24px"
+  pill: "999px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -90,16 +104,17 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Quiet Ledger（克制的工程账本）"** *(候选命名，可按需替换)*
+**Creative North Star: "Soft Workforce（柔光协同台）"**（替代早期硬细线「工程账本」，以用户指定的 AI Workforce 参考图为视觉基准）
 
-Celerova 的界面是一个高密度、可扫读的工程协作操作台（Operate 模式）。视觉信任感来自准确的信息层级与稳定的一致结构，而不是装饰：白色或近白画布上，以浅灰细线（`--border`）划分卡片、面板与分组，用近黑色（`--primary`）承担唯一的主行动按钮与关键选中态，把色彩留给真正需要一眼识别的业务信号——状态类别、标签、优先级、进度分段与运行结果（成功、警告、失败）。
+Celerova 的界面是一个明亮、柔和、易于扫读的人与 Agent 协同操作台（Operate 模式）。浅冷雾灰画布上漂浮着 16px 圆角的柔光白卡与 24px 圆角的大面板，卡片用柔和漫射环境阴影而非硬边框分层；操作按钮、筛选器、Segmented 与状态徽标统一为全圆角胶囊；页面主标题采用 28–30px、weight 500、紧字距（约 -0.025em）的大号轻字重排版。色彩主要来自小面积品牌/项目身份图标色块、淡彩状态胶囊、列头状态点与细彩色进度线，主行动按钮仍为近黑 `--primary` 胶囊，保证多皮肤与暗色模式可读。
 
 底层完全继承 Pactor UI / Pactor Shell 的中性主题变量（`lab()` 色彩空间）与 Tailwind v4 工具类，同时通过 `@pactor-app/shell` 的 `/themes/[skin]` 提供 14 套东方传统色皮肤（如 `zhu-cao`、`jin-yun`、`qiu-xiang`）供用户在主题设置中切换。新增组件必须消费 Pactor 语义 CSS 变量（`var(--background)`、`var(--border)`、`var(--primary)`、`var(--muted-foreground)` 等）而非写死一套平行色板，才能与皮肤切换和暗色模式兼容。
 
 **Key Characteristics:**
-- 单色骨架 + 语义着色：黑白灰承担 90% 界面面积，状态色与 tone 色板只在状态徽标、标签、进度段和警示处出现。
-- 细线分层而非阴影堆叠：默认卡片与面板无阴影（`--card-shadow: none`），靠 1px 浅灰边框与 `surface-canvas` / `background` 的明度差分层。
-- 紧凑控件与明确行高：控件按 24 / 32 / 36 / 40px 四档高度组织，正文与按钮以 14px 为主字号，辅助说明与元信息用 12px。
+- 雾灰画布 + 柔光白卡：画布为浅冷雾灰，卡片为 16px 圆角纸白面加柔和漫射环境阴影、无硬边框。
+- 胶囊控制面：按钮、Segmented 轨道与选项、Tag/Badge 统一 999px 全圆角，主按钮为近黑 `--primary` 胶囊。
+- 小面积彩色信号：彩色只出现在身份图标色块、状态标签与 4px 细进度线上，主按钮与选中骨架保持中性墨黑。
+- 紧凑而通透的控件与轻字重大标题：正文 14px、辅助说明 12px；页面主标题 28–30px、weight 500、紧字距 -0.025em。
 - 组件优先使用 Pactor 与 Pactor Pro：优先复用 `@pactor-app/ui/components` 的纯 React 组件与 Pactor Pro 的 Kanban、DataGrid、ProgressBreakdownCard，避免自造平行组件。
 
 ## Colors
@@ -128,8 +143,8 @@ Celerova 的界面是一个高密度、可扫读的工程协作操作台（Opera
 - **细线灰 Hairline（`--border`）** (#e5e5e5)：卡片边框、面板分隔、表格分割线、次级按钮边框；比 `--border` 更深的输入描边用 `--input-border` (#cecece)。
 
 ### Named Rules
-**The Quiet Skeleton Rule.** 中性骨架规则：主按钮、主选中态一律使用 `--primary` 墨黑，不要用鲜艳品牌色铺满按钮或卡片；彩色只从语义状态与标签系统里出来。换肤与暗色模式依赖这一约定才能正确工作。
-**The Hairline Surface Rule.** 细线优先于阴影：新面板默认白底（`--background`）+ 1px `var(--border, #e5e5e5)` 边框 + `10px` 圆角，不额外加投影。
+**The Quiet Skeleton Rule.** 中性骨架规则：主按钮、主选中态一律使用 `--primary` 墨黑胶囊，不要用鲜艳品牌色铺满按钮或整张卡片；彩色只从身份图标、进度线与语义状态系统里出来。
+**The Soft Surface Rule.** 柔光表面规则：业务卡片默认白底 `var(--card)` + `16px` 圆角 + 无边框（或透明边框）+ 柔和漫射环境阴影；大型承载面板用 `20–24px` 圆角。禁止既画明显 1px 硬边又叠宽大阴影。
 
 ## Typography
 
@@ -147,7 +162,7 @@ Celerova 的界面是一个高密度、可扫读的工程协作操作台（Opera
 - **Label** (400, 12px / 0.75rem, line-height 1.5)：辅助说明、元数据、Run 事件流时间/attempt 标签、Token 前缀与 scope 列表；按钮内小标签用 12px weight 500。
 
 ### Named Rules
-**The Two-Size Detail Rule.** 详情区双字号规则：详情面板与事件流列表只用 14px 正文与 12px 辅助字两档，避免在同一屏里混入 13px、15px、18px 等零碎字号（现有卡片内联 `fontSize: 13` 仅作过渡，新写组件统一收敛到 12 或 14）。
+**The Two-Size Detail Rule.** 详情区双字号规则：详情面板与事件流列表只用 14px 正文与 12px 辅助字两档，避免在同一屏里混入 13px、15px、18px 等零碎字号（组件内联字号已收敛到 12 或 14）。
 
 ## Layout
 
@@ -164,23 +179,17 @@ Celerova 的界面是一个高密度、可扫读的工程协作操作台（Opera
 
 ## Elevation & Depth
 
-默认是**扁平无阴影（Flat by default）**体系：`--card-shadow: none`、`--navigation-panel-shadow: none`，组件级 `box-shadow` 实测均为 `none`。深度通过三种非投影手段传达：
-1. 画布（#fafafa）与白卡（#ffffff）的微弱明度差 + 1px `var(--border)` 描边；
-2. 选中/聚焦态的边框加深（例如 Kanban 选中卡片出现更深的近黑描边）与背景色填充（`--muted`）；
-3. 真正浮起的层（登录面板、弹窗、抽屉、菜单覆盖层）才允许使用阴影，底色用 `--overlay-background`（半透明黑遮罩）衬托。
-
-### Shadow Vocabulary (if applicable)
-- **浮层环境阴影 Ambient Overlay** (`box-shadow: 0 20px 25px -5px #0000001a, 0 8px 10px -6px #0000001a`)：变量 `--login-panel-shadow`，用于登录卡片等少数脱离文档流的悬浮容器；禁止用于常规业务卡片。
+采用**柔和漫射环境阴影 + 透明边框**的轻悬浮分层：画布为雾灰，卡片以 `0 1px 2px color-mix(in srgb, var(--foreground) 3%, transparent), 0 10px 28px -18px color-mix(in srgb, var(--foreground) 14%, transparent)` 浮起；Kanban 泳道托盘透明或极浅雾灰，任务卡用同款白卡柔影。选中态仍用 `--primary` 描边或背景填充保证可辨识；真正浮起的层（弹窗、抽屉、菜单覆盖层）继续使用更明显的环境阴影与遮罩。
 
 ### Named Rules
-**The No-Routine-Shadow Rule.** 常规零阴影规则：业务卡片、Run 条目、表单容器一律保持 `box-shadow: none`；若视觉层次不够，先检查边框与留白，而不是加阴影。
+**The Soft Ambient Elevation Rule.** 柔影分层规则：业务卡片只声明一次柔和漫射阴影（透明度由 `var(--foreground)` `color-mix` 派生以兼容换肤与暗色），不再叠加硬边框；Run 条目等嵌套子项优先用浅底色块区分。
 
 ## Shapes
 
-形状语言克制圆润，以基准圆角变量 `--radius: 0.625rem`（10px）派生各档圆角：
-- 按钮、输入框等 36px 级控件圆角为 8px（`--radius` 减 2px，`rounded-lg`）；
-- 卡片与详情外容器圆角为 10px（`--radius`，`rounded-xl`）；
-- Segmented 内部选项圆角为 6px，外层轨道圆角与 `sm/md` 配合；
+形状语言以胶囊与小圆角卡片为主：
+- 按钮、`Segmented` 轨道与选项、`Tag`/`Badge` 统一 999px 全圆角胶囊；
+- 业务卡片与详情外容器圆角为 16px（Kanban 任务卡同为 16px），大型承载面板圆角为 24px；
+- 输入框等 36px 级控件圆角为 8–12px（顶部全局搜索框可用全圆角胶囊）；
 - 小徽标 `Badge` 与状态标签 `Tag` 为小圆角矩形/胶囊形态，由 Pactor 组件内置，不自造尖锐直角标签；
 - 左侧图标轨顶部的品牌方块（`C`）与头像为圆角方形/圆形对比点，是导航区唯一的几何锚点。
 
@@ -209,13 +218,17 @@ Celerova 的界面是一个高密度、可扫读的工程协作操作台（Opera
 ### Inputs / Fields
 - **Style:** 白底（`--input-background` #ffffff）、1px `--input-border`（#cecece）描边、8px 圆角、标准高度 36px（`--pactor-control-height-md`）、字号 14px、常规内边距左 12px。
 - **Focus:** 由 Pactor 控件接管焦点环（`--ring` #737373），不手写冲突的外发光。
-- **Error / Disabled:** 表单错误统一收敛到面板顶部一个 `<div role="alert">` 文本条展示后端 `reason`（如 `agent_profile_disabled`、`max_attempts_exceeded`），不在每个字段下堆叠错误框；操作进行中给相关按钮设 `disabled` 防重入。
+- **Error / Disabled:** 所有业务错误提示统一使用 Pactor `<Message content={error} variant="error" />` 触发全局 toast（`web-shell` 根布局已挂载 `AppToaster`），不再使用内联 `role="alert"` 错误框；成功/中性反馈可用 `role="status"` 小字状态条；操作进行中给相关按钮设 `disabled` / `loading` 防重入。
 - **Props 注意（代码事实）：** Pactor `Input` 无障碍标签 prop 是驼峰 `ariaLabel`，`onChange` 直接回传字符串值而非 event；`Textarea` 独立使用时要配原生 `<label htmlFor>`；`Checkbox` 用 `label` + 布尔 `value` + `onChange(checked)`。
 
 ### Navigation
 - **Style:** 窄图标浮轨（左侧圆角白底浮块）+ 应用菜单项，图标使用 Lucide（`gauge` / `folder` / `list` / `flag` / `inbox` / `users` / `settings`），菜单默认/hover/active 全部消费 `--navigation-*` 变量（hover 与 active 背景均为 `--navigation-item-*` 的浅灰 #f5f5f5，active 指示条为 `--primary`）。
 - **二级面板：** 页面内的 `SavedQueryNavPanel` 等二级面板作为 270px 定宽白卡出现在主内容列左侧，不在里面堆砌与全局导航重复的入口。
-- **文案语言：** 业务导航与按钮文案使用简体中文；避免遗留英文脚手架标题（如登录页默认的 `Pactor Shell` 文案属待替换项）。
+- **文案语言：** 业务导航与按钮文案使用简体中文；登录页已由宿主 `src/shell/pages/login.yaml` 覆盖为 Celerova 中文品牌与本地演示账号提示，不再显示 `Pactor Shell` 脚手架文案。
+- **Chat 字体：** Pactor Chat 默认 `--pactor-chat-font-display` 为衬线（Songti），在工作台/项目 AI 面板外层统一挂 `ledger-chat-panel` 类覆盖为无衬线并将欢迎语收敛到 20px / 600。
+- **共享容器类（定义于模块 `task-app.css`）：** `ledger-panel`（细线扁平面板）、`ledger-stat-tile`（浅灰指标小格）、`ledger-link-btn`（去掉常驻下划线、悬停才显示下划线的文字链接按钮）、`ledger-project-strip`（项目上下文链接条）；详情页使用 `td-card` + `td-embed`（`td-embed--titled` 隐藏内层面板重复卡头），避免外层卡片与内嵌 `TaskReviewPanel` / `TaskRunsPanel` 的 `Card` 套卡片双层边框。
+- **图标与色彩：** 图标统一使用 Pactor `Icon`（白名单内名称），禁止 `✓`、`●`、`←` 等 Unicode 符号充当图标；详情步骤标记用 `--primary` 墨黑完成态，活动图标底色用 `color-mix(in srgb, var(--info|--success|--tone-violet|--tone-teal) 10%, var(--card))` 派生，不新增色板外字面 hex。
+- **插件插槽安全：** 详情页插槽白名单为 `TASK_DETAIL_SLOTS` 共 7 个（含 `detail.right`），所有 `SlotOutlet` 显式传 `allowedSlots`；插件只通过 `slotContext` 获得只读快照与 `openModal` / `openDrawer`，核心状态、权限与审核结论由宿主渲染，不可被覆盖。
 
 ### 签名面板（Signature Pattern）
 - **Agent 执行面板 / 负载视图：** 采用「状态 Badge + 关键数字/attempt + 状态标签行 → 一句话摘要（`lastMessage` / `goal`）→ 紧凑操作按钮行（小尺寸 `Button`）→ 可展开事件明细流」的固定垂直节奏。事件明细每条一行，左侧 `第 N 次` 12px 灰字 + `type` Tag + 描述文本，`isStale` 晚到事件在行尾追加 `warning` 色「晚到结果·未生效」标签，做到结果可追溯但视觉不吵闹。
@@ -230,7 +243,7 @@ Celerova 的界面是一个高密度、可扫读的工程协作操作台（Opera
 - **Do** 截图验收或 E2E 文案断言前等待约 250–400ms 或明确条件等待，避开按钮 variant 切换的颜色过渡中间帧。
 
 ### Don't:
-- **Don't** 给业务卡片、详情容器或 Run 条目添加自定义投影阴影（保持 `--card-shadow: none` 的细线扁平感）。
+- **Don't** 给业务卡片叠加硬边框加重阴影；卡片统一使用 `.shell-root` 下的柔光 16px 圆角无框阴影规格，嵌套内层面板（`.td-embed` 内）保持透明无影。
 - **Don't** 引入新的品牌强调色（如亮紫、渐变蓝紫背景）替代 `--primary` 墨黑主按钮；也避免使用紫蓝渐变文字、发光装饰球等通用模板装饰。
 - **Don't** 写死浅色 hex（如 `color: '#333'`、`background: '#fff'` 不带变量回退）导致换肤或暗色模式失效；内联样式中允许 `var(--border, #e5e5e5)` 这种带兜底的语义变量写法。
 - **Don't** 使用 Pactor `Button` 不支持的 variant/size（`outline`、`secondary`、`sm`）或指望 `Button` 透传 `data-testid` / `aria-label`。

@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
+
 import { TaskReviewPanel } from '../src/frontend/components/TaskReviewPanel';
 
 interface Call { url: string; method: string; body?: Record<string, unknown> }
@@ -78,13 +80,16 @@ function makeReviewFetcher(opts?: { failFirstRejectForNote?: boolean }) {
   return { fetcher, calls };
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  toastManager.close();
+});
 
 describe('TaskReviewPanel 交付与审核面板', () => {
   it('提交交付并同时提审、审核通过按钮与回调、展示锁定版本', async () => {
     const { fetcher, calls } = makeReviewFetcher();
     const onTaskChanged = vi.fn();
-    render(<TaskReviewPanel taskId="t-1" fetcher={fetcher} onTaskChanged={onTaskChanged} />);
+    render(<><Toaster /><TaskReviewPanel taskId="t-1" fetcher={fetcher} onTaskChanged={onTaskChanged} /></>);
 
     await screen.findByTestId('task-review-panel');
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/reviews'))).toBe(true));
@@ -120,7 +125,7 @@ describe('TaskReviewPanel 交付与审核面板', () => {
   it('单独发起审核、退回缺意见报错后填意见成功、撤回送审', async () => {
     const { fetcher, calls } = makeReviewFetcher();
     const onTaskChanged = vi.fn();
-    render(<TaskReviewPanel taskId="t-1" fetcher={fetcher} onTaskChanged={onTaskChanged} />);
+    const { container } = render(<><Toaster /><TaskReviewPanel taskId="t-1" fetcher={fetcher} onTaskChanged={onTaskChanged} /></>);
     await screen.findByTestId('task-review-panel');
 
     // 先仅提交交付（不勾选同时提审）
@@ -132,10 +137,15 @@ describe('TaskReviewPanel 交付与审核面板', () => {
     fireEvent.click(screen.getByRole('button', { name: '对最新交付发起审核' }));
     await screen.findByText('审核已提交');
 
-    // 退回：第一次不带意见 -> 报错 role alert 显示 reason，且仍 pending
+    // 退回：第一次不带意见 -> Message error toast 展示 reason，且不渲染行内 alert
     const pendingBox1 = document.querySelector('[data-review-pending]') as HTMLElement;
     fireEvent.click(within(pendingBox1).getByRole('button', { name: '退回修改' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('review_note_required'));
+    await waitFor(() => {
+      const errorToasts = Array.from(document.querySelectorAll('[data-slot="toast"][data-type="error"]'));
+      expect(errorToasts.some((el) => el.textContent?.includes('review_note_required'))).toBe(true);
+    });
+    expect(container.querySelector('[data-slot="message"]')).toBeTruthy();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
 
     fireEvent.change(within(pendingBox1).getByLabelText('审核意见'), { target: { value: '请补充验证截图' } });
     fireEvent.click(within(pendingBox1).getByRole('button', { name: '退回修改' }));

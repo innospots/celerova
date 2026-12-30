@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Checkbox, Input, Markdown, Segmented, Tag, Textarea } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Checkbox, Input, Markdown, Message, Segmented, Tag, Textarea } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -174,11 +174,11 @@ export function TaskReviewPanel(props: {
     <div data-testid="task-review-panel">
       <Card title="交付与审核" description="提交成果锁定交付版本；送审后需审核通过才能完成任务，重交产生新版本并撤回旧待审。">
         <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
-          {error && <div role="alert" style={{ fontSize: 13, color: 'var(--destructive, #dc2626)' }}>{error}</div>}
-          {notice && <div role="status" style={{ fontSize: 13 }}>{notice}</div>}
+          {error ? <Message content={error} variant="error" /> : null}
+          {notice ? <Message content={notice} variant="success" /> : null}
 
           <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10, display: 'grid', gap: 8 }}>
-            <strong style={{ fontSize: 13 }}>提交交付版本</strong>
+            <strong style={{ fontSize: 14 }}>提交交付版本</strong>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
               <Input ariaLabel="交付标题" value={title} placeholder="交付标题（默认任务标题）" onChange={setTitle} />
               <Input ariaLabel="验收标准" value={criteria} placeholder="验收标准说明（可选）" onChange={setCriteria} />
@@ -206,7 +206,7 @@ export function TaskReviewPanel(props: {
           </div>
 
           <div style={{ display: 'grid', gap: 8 }}>
-            <strong style={{ fontSize: 13 }}>交付版本（{artifacts.length}）</strong>
+            <strong style={{ fontSize: 14 }}>交付版本（{artifacts.length}）</strong>
             <div data-testid="artifacts-list" style={{ display: 'grid', gap: 8 }}>
               {artifacts.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>暂无交付成果版本</div>
@@ -215,7 +215,7 @@ export function TaskReviewPanel(props: {
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Badge text={`v${a.artifactVersion}`} variant="default" />
                     {idx === 0 && <Tag text="最新" color="success" />}
-                    <strong style={{ fontSize: 13 }}>{a.title}</strong>
+                    <strong style={{ fontSize: 14 }}>{a.title}</strong>
                     <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{a.submittedBy} · {new Date(a.createdAt).toLocaleString('zh-CN', { hour12: false })}</span>
                   </div>
                   {a.summary && <Markdown content={a.summary} />}
@@ -232,7 +232,7 @@ export function TaskReviewPanel(props: {
           </div>
 
           <div style={{ display: 'grid', gap: 8 }}>
-            <strong style={{ fontSize: 13 }}>审核记录（{reviews.length}）</strong>
+            <strong style={{ fontSize: 14 }}>审核记录（{reviews.length}）</strong>
             <div data-testid="reviews-list" style={{ display: 'grid', gap: 8 }}>
               {reviews.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>暂无审核记录</div>

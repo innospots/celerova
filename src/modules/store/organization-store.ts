@@ -116,6 +116,20 @@ export function listWorkspaceMembers(
   return rows;
 }
 
+export function listProjectMembers(
+  db: Database.Database,
+  projectId: string,
+): Array<{ id: string; name: string; kind: string; role: ProjectRole }> {
+  return db
+    .prepare(
+      `SELECT p.id, p.name, p.kind, pm.role
+       FROM project_member pm JOIN principal p ON p.id = pm.principal_id
+       WHERE pm.project_id = ? AND p.status = 'active'
+       ORDER BY pm.created_at ASC, p.id ASC`,
+    )
+    .all(projectId) as Array<{ id: string; name: string; kind: string; role: ProjectRole }>;
+}
+
 export function getWorkspaceRole(
   db: Database.Database,
   actorId: string,

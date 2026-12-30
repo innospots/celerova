@@ -1,9 +1,11 @@
 'use client';
 
-import { FieldDefinitionEditor, type FieldDefinitionDraft } from '@pactor-app/blocks';
-import { Badge, Button, Card, Checkbox, Empty, Input, Segmented } from '@pactor-app/ui/components';
+import type { FieldDefinitionDraft } from '@pactor-app/blocks';
+import { Badge, Button, Card, Checkbox, Empty, HoverCard, Message, Segmented, Tag } from '@pactor-app/ui/components';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
 import { useCallback, useEffect, useState } from 'react';
 
+import { FieldDraftEditor } from './FieldDraftEditor';
 import { LabelDictionaryCard } from './LabelDictionaryCard';
 import {
   draftToFieldPayload,
@@ -86,6 +88,7 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
   const [bindings, setBindings] = useState<TypeBindingItem[]>([]);
   const [bindingOverrides, setBindingOverrides] = useState<Record<string, { enabled?: boolean; required?: boolean }>>({});
   const [bindingNotice, setBindingNotice] = useState('');
+  const [bindingError, setBindingError] = useState('');
 
   const loadFields = useCallback(async () => {
     const res = await fetcher('/api/v1/fields?includeArchived=true');
@@ -125,12 +128,49 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
         setBindingOverrides({});
       })
       .catch((err: unknown) => {
-        if (alive) setBindingNotice(`加载绑定失败：${err instanceof Error ? err.message : String(err)}`);
+        if (alive) setBindingError(`加载绑定失败：${err instanceof Error ? err.message : String(err)}`);
       });
     return () => {
       alive = false;
     };
   }, [bindingTypeId, fetcher]);
+
+  const renderFieldHoverCard = (f: FieldApiRecord) => {
+    const caps = f.capabilities ?? {};
+    const capLabels: Array<{ on: boolean; label: string }> = [
+      { on: caps.filter !== false, label: '筛选' },
+      { on: caps.sort === true, label: '排序' },
+      { on: caps.group !== false, label: '分组' },
+      { on: caps.aggregate === true, label: '汇总' },
+      { on: caps.navigation === true, label: '导航' },
+    ];
+    const activeCaps = capLabels.filter((c) => c.on);
+    const options = f.options ?? [];
+    return (
+      <div className="hc-body" data-testid={`field-hover-card-${f.fieldId}`}>
+        <div className="hc-head">
+          <strong className="hc-title">{f.label}</strong>
+          <Tag text={f.lifecycle === 'archived' ? '已归档' : '启用中'} color={f.lifecycle === 'archived' ? 'default' : 'success'} />
+        </div>
+        <div className="hc-meta">{`key：${f.key || f.fieldId} · ${f.valueType}${f.cardinality === 'multiple' ? '（多值）' : '（单值）'}`}</div>
+        {f.description ? <p className="hc-desc">{f.description}</p> : null}
+        <div className="hc-tags">
+          {activeCaps.map((c) => (
+            <Tag key={c.label} text={c.label} color="info" />
+          ))}
+        </div>
+        {options.length > 0 ? (
+          <div className="hc-options">
+            {options.slice(0, 6).map((o) => (
+              <Tag key={o.value} text={o.active === false ? `${o.label}（停用）` : o.label} color="default" />
+            ))}
+            {options.length > 6 ? <span className="hc-more">{`等 ${options.length} 项`}</span> : null}
+          </div>
+        ) : null}
+        <div className="hc-foot">点击右侧「编辑」可修改完整字段定义</div>
+      </div>
+    );
+  };
 
   const startNewDraft = (valueType: FieldDefinitionDraft['valueType'], cardinality: 'single' | 'multiple') => {
     setEditingExisting(false);
@@ -202,6 +242,7 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
     bindingOverrides[fieldId]?.required ?? bindings.find((b) => b.fieldId === fieldId)?.required ?? false;
 
   const handleSaveBindings = async () => {
+    setBindingError('');
     try {
       const nextBindings = activeFields
         .filter((f) => isEnabled(f.fieldId))
@@ -216,7 +257,7 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
       setBindingOverrides({});
       setBindingNotice('类型绑定已保存');
     } catch (err) {
-      setBindingNotice(`保存失败：${err instanceof Error ? err.message : String(err)}`);
+      setBindingError(`保存失败：${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -231,16 +272,16 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
       >
         <div style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>常用类型：</span>
+            <span style={{ fontSize: 14, color: 'var(--muted-foreground)' }}>常用类型：</span>
             {QUICK_TYPES.map((q) => (
               <span key={q.key} data-quick-type={q.key}>
-                <Button text={q.label} onClick={() => startNewDraft(q.valueType, q.cardinality)} />
+                <Button text={q.label} size="small" onClick={() => startNewDraft(q.valueType, q.cardinality)} />
               </span>
             ))}
           </div>
 
-          {notice && <div role="status" style={{ fontSize: 13 }}>{notice}</div>}
-          {listError && <div role="alert" style={{ fontSize: 13, color: 'var(--destructive, #dc2626)' }}>{listError}</div>}
+          {notice ? <Message content={notice} variant="success" /> : null}
+          {listError ? <Message content={listError} variant="error" /> : null}
 
           {loading ? (
             <div>加载中…</div>
@@ -252,17 +293,20 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
                 <div
                   key={f.fieldId}
                   data-field-row={f.fieldId}
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px' }}
+                  className="settings-soft-row"
                 >
-                  <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 14 }}>{f.label}</strong>
-                    <span style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--muted-foreground)' }}>{f.key || f.fieldId}</span>
-                    <Badge text={`${f.valueType}${f.cardinality === 'multiple' ? '（多值）' : ''}`} variant="outline" />
-                    <Badge text={f.lifecycle === 'archived' ? '已归档' : '启用中'} variant={f.lifecycle === 'archived' ? 'secondary' : 'default'} />
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <HoverCard side="bottom" align="start" openDelay={250} content={renderFieldHoverCard(f)}>
+                    <div className="settings-row-summary">
+                      <strong style={{ fontSize: 14 }}>{f.label}</strong>
+                      <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{f.key || f.fieldId}</span>
+                      <Badge text={`${f.valueType}${f.cardinality === 'multiple' ? '（多值）' : ''}`} variant="outline" />
+                      <Badge text={f.lifecycle === 'archived' ? '已归档' : '启用中'} variant={f.lifecycle === 'archived' ? 'secondary' : 'default'} />
+                    </div>
+                  </HoverCard>
+                  <div style={{ display: 'flex', gap: 6 }}>
                     <Button
                       text="编辑"
+                      size="small"
                       onClick={() => {
                         setEditingExisting(true);
                         setDraft(fieldApiToDraft(f));
@@ -272,6 +316,7 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
                     />
                     <Button
                       text={f.lifecycle === 'archived' ? '恢复' : '归档'}
+                      size="small"
                       onClick={() => void toggleLifecycle(f)}
                     />
                   </div>
@@ -282,33 +327,30 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
         </div>
       </Card>
 
-      {draft && (
-        <Card title={editingExisting ? `编辑属性：${draft.name}` : '新建属性'}>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <label htmlFor="field-key-input">语义键（key）</label>
-              <Input
-                id="field-key-input"
-                ariaLabel="field-key"
-                value={keyInput}
-                disabled={editingExisting}
-                placeholder="默认与字段 ID 相同"
-                onChange={setKeyInput}
+      <Dialog open={Boolean(draft)} onOpenChange={(open: boolean) => { if (!open) setDraft(null); }}>
+        <DialogContent data-testid="field-draft-dialog" className="field-draft-dialog sm:max-w-3xl" closeLabel="关闭弹窗">
+          <DialogHeader>
+            <DialogTitle>{draft ? (editingExisting ? `编辑属性：${draft.name || draft.fieldId}` : '新建属性') : '新建属性'}</DialogTitle>
+          </DialogHeader>
+          {draft ? (
+            <div className="field-draft-dialog-body">
+              <FieldDraftEditor
+                value={draft}
+                onChange={setDraft}
+                onSave={async (next) => {
+                  await handleSaveDraft(next);
+                  setDraft(null);
+                }}
+                onCancel={() => setDraft(null)}
+                lockValueType={editingExisting}
+                lockedValues={lockedValues}
+                keyInput={keyInput}
+                onKeyInputChange={setKeyInput}
               />
             </div>
-            <FieldDefinitionEditor
-              value={draft}
-              onChange={(next) => setDraft(next)}
-              onSave={handleSaveDraft}
-              lockValueType={editingExisting}
-              lockedValues={lockedValues}
-              onSaved={() => {
-                void loadFields();
-              }}
-            />
-          </div>
-        </Card>
-      )}
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <Card
         title="类型字段绑定"
@@ -326,17 +368,23 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
                 value={bindingTypeId}
                 onChange={(v) => {
                   setBindingNotice('');
+                  setBindingError('');
                   setBindingTypeId(String(v));
                 }}
               />
             </div>
           </div>
           {activeFields.length === 0 ? (
-            <div style={{ fontSize: 13 }}>当前没有启用中的自定义属性。</div>
+            <div style={{ fontSize: 14 }}>当前没有启用中的自定义属性。</div>
           ) : (
             <div style={{ display: 'grid', gap: 6 }}>
               {activeFields.map((f) => (
-                <div key={f.fieldId} style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div key={f.fieldId} className="settings-soft-row">
+                  <div className="binding-field-title">
+                    <strong style={{ fontSize: 14 }}>{f.label}</strong>
+                    <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{f.valueType}{f.cardinality === 'multiple' ? '（多值）' : ''}</span>
+                  </div>
+                  <div className="binding-field-checks">
                   <Checkbox
                     label={`启用 ${f.label}`}
                     value={isEnabled(f.fieldId)}
@@ -358,11 +406,13 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
                       }))
                     }
                   />
+                  </div>
                 </div>
               ))}
             </div>
           )}
-          {bindingNotice && <div role="status" style={{ fontSize: 13 }}>{bindingNotice}</div>}
+          {bindingError ? <Message content={bindingError} variant="error" /> : null}
+          {bindingNotice ? <Message content={bindingNotice} variant="success" /> : null}
         </div>
       </Card>
 

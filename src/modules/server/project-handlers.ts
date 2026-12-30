@@ -9,6 +9,7 @@ import {
   getPrincipalStatus,
   getProjectById,
   getWorkspaceRole,
+  listProjectMembers,
   listVisibleProjects,
   projectToApi,
   setProjectMember,
@@ -75,6 +76,16 @@ export function createProjectHandlers(deps: {
     return { status: 200, body: { project: projectToApi(project) } };
   };
 
+  const handleListProjectMembers = (projectId: string): HandlerResult => {
+    const unauth = authError();
+    if (unauth) return unauth;
+    const project = getProjectById(db, projectId);
+    if (!project || project.workspaceId !== workspaceId || !canReadProject(db, project, actorId)) {
+      return { status: 404, body: { error: 'not_found' } };
+    }
+    return { status: 200, body: { members: listProjectMembers(db, projectId) } };
+  };
+
   const handleUpdateProject = (projectId: string, body: unknown): HandlerResult => {
     const unauth = authError();
     if (unauth) return unauth;
@@ -131,5 +142,5 @@ export function createProjectHandlers(deps: {
     }
   };
 
-  return { handleListProjects, handleCreateProject, handleGetProject, handleUpdateProject, handleAddProjectMember };
+  return { handleListProjects, handleCreateProject, handleGetProject, handleUpdateProject, handleAddProjectMember, handleListProjectMembers };
 }

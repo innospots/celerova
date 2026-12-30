@@ -4,6 +4,7 @@ export const TASK_DETAIL_SLOTS = [
   'detail.sidebar.afterProperties',
   'detail.tabs',
   'detail.actions',
+  'detail.right',
   'dialog.registry',
 ] as const;
 

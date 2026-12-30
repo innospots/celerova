@@ -1,7 +1,7 @@
 'use client';
 
-import { Badge, Button, Empty, Markdown, Mentions, Segmented, Tag, Textarea } from '@pactor-app/ui/components';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Badge, Button, Empty, Markdown, Mentions, Message, Popconfirm, Segmented, Tag, Textarea } from '@pactor-app/ui/components';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
 
@@ -89,6 +89,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [noticeSeq, setNoticeSeq] = useState(0);
 
   const loadComments = useCallback(async () => {
     const body = await parseJson(await fetcher(`/api/v1/tasks/${encodeURIComponent(taskId)}/comments`));
@@ -125,7 +126,10 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
     setError('');
     try {
       await action();
-      if (successMsg) setNotice(successMsg);
+      if (successMsg) {
+        setNoticeSeq((n) => n + 1);
+        setNotice(successMsg);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -224,16 +228,26 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
     if (next === 'activity') void loadActivity().catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
   };
 
+  const visibleComments = useMemo(() => {
+    const out: CommentItem[] = [];
+    for (const root of comments) {
+      const liveReplies = (root.replies ?? []).filter((r) => !r.deleted);
+      if (!root.deleted) {
+        out.push({ ...root, replies: liveReplies });
+      } else {
+        for (const r of liveReplies) out.push({ ...r, replies: [] });
+      }
+    }
+    return out;
+  }, [comments]);
+
   const renderCommentCard = (c: CommentItem, isReply: boolean) => (
     <div
       key={c.id}
       data-comment-id={c.id}
       style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10, background: 'var(--background)', display: 'grid', gap: 6 }}
     >
-      {c.deleted ? (
-        <div style={{ fontSize: 13, color: 'var(--muted-foreground)' }}>该评论已删除</div>
-      ) : (
-        <>
+      <>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12, color: 'var(--muted-foreground)' }}>
             <strong style={{ color: 'var(--foreground)' }}>{c.authorName}</strong>
             {c.kind === 'bot' && <Badge text="Bot 摘要" variant="secondary" />}
@@ -259,7 +273,16 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
                     setEditDraft(c.body);
                   }}
                 />
-                <Button text="删除" size="small" danger onClick={() => void handleDelete(c)} />
+                <Popconfirm
+                  title="确认删除这条评论？"
+                  description="删除后评论内容将隐藏，历史回复关系仍保留。"
+                  confirmText="删除"
+                  cancelText="取消"
+                  danger
+                  onConfirm={() => void handleDelete(c)}
+                >
+                  <Button text="删除" size="small" danger />
+                </Popconfirm>
                 <Button text="历史" size="small" onClick={() => void toggleHistory(c)} />
               </>
             )}
@@ -277,8 +300,16 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
             <div style={{ display: 'grid', gap: 6 }}>
               <label htmlFor={`reply-ta-${c.id}`} style={{ fontSize: 12 }}>回复内容</label>
               <Textarea id={`reply-ta-${c.id}`} value={replyDraft} onChange={setReplyDraft} rows={2} placeholder={`回复 ${c.authorName}…`} />
-              <div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Button text="发表回复" variant="primary" size="small" onClick={() => void submitReply(c.id)} />
+                <Button
+                  text="取消"
+                  size="small"
+                  onClick={() => {
+                    setReplyForId(null);
+                    setReplyDraft('');
+                  }}
+                />
               </div>
             </div>
           )}
@@ -297,13 +328,12 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
               )}
             </div>
           )}
-        </>
-      )}
+      </>
     </div>
   );
 
   return (
-    <div data-testid="task-collaboration-panel" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, display: 'grid', gap: 10 }}>
+    <div data-testid="task-collaboration-panel" data-task-id={taskId} style={{ display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div data-testid="collab-tabs">
           <Segmented
@@ -327,8 +357,8 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
         </div>
       </div>
 
-      {error && <div role="alert" style={{ fontSize: 13, color: 'var(--destructive, #dc2626)' }}>{error}</div>}
-      {notice && <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{notice}</div>}
+      {error ? <Message content={error} variant="error" /> : null}
+      {notice ? <Message key={noticeSeq} content={notice} variant="success" /> : null}
 
       {tab === 'comments' ? (
         <div style={{ display: 'grid', gap: 12 }}>
@@ -346,11 +376,11 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
             </div>
           </div>
 
-          {comments.length === 0 ? (
+          {visibleComments.length === 0 ? (
             <Empty title="暂无评论" description="来发表第一条讨论吧。" />
           ) : (
             <div style={{ display: 'grid', gap: 10 }}>
-              {comments.map((root) => (
+              {visibleComments.map((root) => (
                 <div key={root.id} style={{ display: 'grid', gap: 8 }}>
                   {renderCommentCard(root, false)}
                   {root.replies.map((r) => (
@@ -373,7 +403,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
               const after = (a.payload.after ?? {}) as Record<string, unknown>;
               const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
               return (
-                <div key={a.id} data-activity-id={a.id} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 6, fontSize: 13, display: 'grid', gap: 4 }}>
+                <div key={a.id} data-activity-id={a.id} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 6, fontSize: 14, display: 'grid', gap: 4 }}>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Badge text={ACTIVITY_LABELS[a.kind] ?? a.kind} variant="outline" />
                     <span style={{ color: 'var(--muted-foreground)', fontSize: 12 }}>{a.actorId ?? '系统'} · {formatShortTime(a.createdAt)}</span>

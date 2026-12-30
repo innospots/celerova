@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
 
 import { TaskRunsPanel } from '../src/frontend/components/TaskRunsPanel';
 
@@ -31,7 +32,7 @@ interface MockRun {
   leaseValid: boolean;
 }
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); toastManager.close(); });
 
 function makeStatefulFetcher(opts?: { initialProfiles?: MockProfile[]; initialRuns?: MockRun[]; initialReviews?: Array<{ id: string; runId: string; status: string; version?: number }> }) {
   const reviews = opts?.initialReviews ? [...opts.initialReviews] : [];
@@ -182,7 +183,7 @@ function makeStatefulFetcher(opts?: { initialProfiles?: MockProfile[]; initialRu
 describe('TaskRunsPanel', () => {
   it('一键注册 Bot 到项目 → 创建排队 Run → 模拟执行一次完成且任务业务状态不变', async () => {
     const mock = makeStatefulFetcher();
-    render(<TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} />);
+    render(<><Toaster /><TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} /></>);
 
     await waitFor(() => expect(screen.getByLabelText('新Bot名称')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: '注册 Bot 到当前项目' }));
@@ -234,7 +235,7 @@ describe('TaskRunsPanel', () => {
       { id: 'ev-stale', runId: 'run-run', attempt: 1, eventId: 'e2', type: 'late_result', message: '旧执行晚到结果', payload: {}, isStale: true, createdAt: '2026-12-29T00:01:00Z' },
     ]);
 
-    const { container } = render(<TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} />);
+    const { container } = render(<><Toaster /><TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} /></>);
     await waitFor(() => expect(screen.getAllByText('运行中').length).toBeGreaterThan(0));
 
     fireEvent.click(screen.getByRole('button', { name: '暂停' }));
@@ -265,7 +266,7 @@ describe('TaskRunsPanel', () => {
     };
     const mock = makeStatefulFetcher({ initialProfiles: [profile], initialRuns: [queued] });
     const onTaskChanged = vi.fn();
-    const { container, unmount, rerender } = render(<TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} onTaskChanged={onTaskChanged} refreshToken={0} />);
+    const { container, unmount, rerender } = render(<><Toaster /><TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} onTaskChanged={onTaskChanged} refreshToken={0} /></>);
 
     await waitFor(() => expect(screen.getByRole('button', { name: '模拟交付并送审' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: '模拟交付并送审' }));
@@ -279,7 +280,7 @@ describe('TaskRunsPanel', () => {
     expect(onTaskChanged).toHaveBeenCalled();
     // 外部 refreshToken 变化（如审核面板完成审核）时重新拉取 runs/reviews 且不清空已展开内容
     mock.reviews[0]!.status = 'approved';
-    rerender(<TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} onTaskChanged={onTaskChanged} refreshToken={1} />);
+    rerender(<><Toaster /><TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} onTaskChanged={onTaskChanged} refreshToken={1} /></>);
     await waitFor(() => expect(within(container.querySelector('[data-run-id="run-q"]') as HTMLElement).getByText('审核通过')).toBeTruthy());
     unmount();
 
@@ -297,7 +298,7 @@ describe('TaskRunsPanel', () => {
         { id: 'rev-a', runId: 'run-a', status: 'approved', version: 2 },
       ],
     });
-    const view2 = render(<TaskRunsPanel taskId="t-1" fetcher={mock2.fetcher} />);
+    const view2 = render(<><Toaster /><TaskRunsPanel taskId="t-1" fetcher={mock2.fetcher} /></>);
     await waitFor(() => expect(within(view2.container.querySelector('[data-run-id="run-s"]') as HTMLElement).getByText('审核退回')).toBeTruthy());
     const sCard = view2.container.querySelector('[data-run-id="run-s"]') as HTMLElement;
     const aCard = view2.container.querySelector('[data-run-id="run-a"]') as HTMLElement;
@@ -318,7 +319,7 @@ describe('TaskRunsPanel', () => {
       attempt: 1, maxAttempts: 3, version: 3, hasLease: true, leaseValid: true, lastMessage: '请补充信息',
     };
     const mock = makeStatefulFetcher({ initialProfiles: [profile], initialRuns: [wRun] });
-    const { container } = render(<TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} />);
+    const { container } = render(<><Toaster /><TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} /></>);
     const card = await waitFor(() => {
       const el = container.querySelector('[data-run-id="run-w"]') as HTMLElement;
       expect(el).toBeTruthy();
@@ -337,7 +338,7 @@ describe('TaskRunsPanel', () => {
       controlCaps: { pause: true, resume: true, cancel: true }, enabled: true, online: false, activeRunCount: 0, version: 1,
     };
     const mock = makeStatefulFetcher({ initialProfiles: [profile], initialRuns: [] });
-    const { container } = render(<TaskRunsPanel taskId="t-1" projectId="proj-default" fetcher={mock.fetcher} />);
+    const { container } = render(<><Toaster /><TaskRunsPanel taskId="t-1" projectId="proj-default" fetcher={mock.fetcher} /></>);
 
     await waitFor(() => expect(screen.getByRole('button', { name: '管理 Bot 执行凭证' })).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: '管理 Bot 执行凭证' }));
@@ -355,7 +356,10 @@ describe('TaskRunsPanel', () => {
 
     const tokenId = container.querySelector('[data-token-id]')!.getAttribute('data-token-id')!;
     const row = container.querySelector(`[data-token-id="${tokenId}"]`) as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: '吊销' }));
+    fireEvent.click(within(row).getAllByRole('button', { name: '吊销' }).find((el) => el.tagName === 'BUTTON')!);
+    const pcBox = (document.querySelector('[data-slot="popconfirm-title"]') as HTMLElement)?.closest('[data-slot="popover-content"]') as HTMLElement;
+    expect(pcBox).toBeTruthy();
+    fireEvent.click(within(pcBox).getByRole('button', { name: '吊销' }));
     await waitFor(() => expect(within(row).getByText('已吊销')).toBeTruthy());
     expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.includes(tokenId))).toBe(true);
   });
@@ -370,7 +374,7 @@ describe('TaskRunsPanel', () => {
       attempt: 1, maxAttempts: 3, version: 1, hasLease: false, leaseValid: false, lastMessage: '',
     };
     const mock = makeStatefulFetcher({ initialProfiles: [profile], initialRuns: [qRun] });
-    const { container } = render(<TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} />);
+    const { container } = render(<><Toaster /><TaskRunsPanel taskId="t-1" fetcher={mock.fetcher} /></>);
     await waitFor(() => expect(screen.getByRole('button', { name: '拉取领取下一个 Run' })).toBeTruthy());
 
     fireEvent.click(screen.getByRole('button', { name: '拉取领取下一个 Run' }));

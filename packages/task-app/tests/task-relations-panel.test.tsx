@@ -2,6 +2,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { Toaster, toastManager } from '@pactor-app/ui/ui';
+
 import { TaskRelationsPanel } from '../src/frontend/components/TaskRelationsPanel';
 
 interface Call { url: string; method: string; body?: Record<string, unknown> }
@@ -67,13 +69,16 @@ function makeRelationFetcher() {
   return { fetcher, calls };
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  toastManager.close();
+});
 
 describe('TaskRelationsPanel 父子与依赖面板（Pactor 组件）', () => {
   it('设置与清除父任务、子任务列表点击切换回调', async () => {
     const { fetcher, calls } = makeRelationFetcher();
     const onSelectTask = vi.fn();
-    render(<TaskRelationsPanel taskId="t-1" fetcher={fetcher} onSelectTask={onSelectTask} />);
+    render(<><Toaster /><TaskRelationsPanel taskId="t-1" fetcher={fetcher} onSelectTask={onSelectTask} /></>);
 
     await screen.findByTestId('task-relations-panel');
     await waitFor(() => expect(document.querySelector('[data-candidate-parent="p-1"]')).not.toBeNull());
@@ -97,7 +102,7 @@ describe('TaskRelationsPanel 父子与依赖面板（Pactor 组件）', () => {
 
   it('添加依赖、成环报错提示、移除关系', async () => {
     const { fetcher, calls } = makeRelationFetcher();
-    render(<TaskRelationsPanel taskId="t-1" fetcher={fetcher} />);
+    const { container } = render(<><Toaster /><TaskRelationsPanel taskId="t-1" fetcher={fetcher} /></>);
 
     await waitFor(() => expect(document.querySelector('[data-add-relation-candidate="d-1"]')).not.toBeNull());
 
@@ -108,13 +113,20 @@ describe('TaskRelationsPanel 父子与依赖面板（Pactor 组件）', () => {
 
     // 移除刚加的关系
     const relDiv = document.querySelector('[data-relation-id]') as HTMLElement;
-    fireEvent.click(within(relDiv).getByRole('button', { name: '移除关系' }));
+    fireEvent.click(within(relDiv).getAllByRole('button', { name: '移除关系' }).find((el) => el.tagName === 'BUTTON')!);
+    const pcBox = (document.querySelector('[data-slot="popconfirm-title"]') as HTMLElement)?.closest('[data-slot="popover-content"]') as HTMLElement;
+    expect(pcBox).toBeTruthy();
+    fireEvent.click(within(pcBox).getByRole('button', { name: '移除' }));
     await screen.findByText('关系已移除');
     expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('/relations/rel-1'))).toBe(true);
 
-    // 点击成环候选 -> 展示后端 dependency_cycle_detected
+    // 点击成环候选 -> Message error toast 展示后端 dependency_cycle_detected
     fireEvent.click(within(document.querySelector('[data-add-relation-candidate="cycle-target"]') as HTMLElement).getByRole('button'));
-    await screen.findByRole('alert');
-    expect(screen.getByRole('alert').textContent).toContain('dependency_cycle_detected');
+    await waitFor(() => {
+      const errorToasts = Array.from(document.querySelectorAll('[data-slot="toast"][data-type="error"]'));
+      expect(errorToasts.some((el) => el.textContent?.includes('dependency_cycle_detected'))).toBe(true);
+    });
+    expect(container.querySelector('[data-slot="message"]')).toBeTruthy();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });

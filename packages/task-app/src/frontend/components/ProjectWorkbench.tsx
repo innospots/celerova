@@ -7,13 +7,18 @@ import {
   type FilterAstNode,
 } from '@celerova/task-core';
 import { Chat, ChatServicesProvider, type ChatEvent, type ChatServices } from '@pactor-app/chat';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
+import { ProjectDetailDialog } from './ProjectDetailDialog';
+import { DataTableDeleteGuard } from './DataTableDeleteGuard';
+import { labelColorTokenToKanbanTone } from './label-colors';
 import {
-  Alert,
   Button,
   Card,
   Empty,
   Flex,
+  Icon,
   Input,
+  Message,
   Progress,
   Segmented,
   Select,
@@ -22,10 +27,10 @@ import {
   Tag,
   Text,
 } from '@pactor-app/ui/components';
+import { KanbanBoard } from '@pactor-pro/blocks';
 import {
   CalendarBoard,
   GanttChart,
-  Kanban,
   ProgressBreakdownCard,
   type CalendarChangeEvent,
   type CalendarEvent,
@@ -36,6 +41,7 @@ import {
   type GanttTasksChangeEvent,
   type KanbanCard,
   type KanbanColumn,
+  type KanbanLabel,
   type KanbanPerson,
 } from '@pactor-pro/components';
 import { DataTable, type DataTableColumn, type DataTableRow, type DataTableTagTone } from '@pactor-pro/components';
@@ -87,8 +93,11 @@ const KANBAN_COLUMNS: KanbanColumn[] = [
   { id: 'done', name: '已完成' },
 ];
 
+const SWIMLANE_COLUMNS: KanbanColumn[] = KANBAN_COLUMNS.filter((c) => c.id !== 'todo');
+
 const TABLE_COLUMNS: DataTableColumn[] = [
   { key: 'title', label: '任务', type: 'title', width: 260, fixed: 'left' },
+  { key: 'project', label: '所属项目', type: 'link', width: 160, editable: false },
   { key: 'assignee', label: '负责人', type: 'text', width: 140 },
   { key: 'status', label: '状态', type: 'tag', width: 130, options: STATUS_CATEGORIES.map((s) => s.label) },
   { key: 'due', label: '截止日期', type: 'text', width: 140 },
@@ -143,6 +152,14 @@ interface TaskRow {
   dueDate?: string | null;
   updatedAt?: string;
   version: number;
+  labelIds?: string[];
+}
+
+interface LabelOption {
+  id: string;
+  name: string;
+  colorToken?: string;
+  lifecycle?: string;
 }
 
 interface MilestoneItem {
@@ -207,6 +224,13 @@ async function parseJson(res: Response): Promise<Record<string, unknown>> {
   return data;
 }
 
+function readProjectQueryFromUrl(): { projectId: string | null; openDetail: boolean } {
+  if (typeof window === 'undefined') return { projectId: null, openDetail: false };
+  const params = new URLSearchParams(window.location.search);
+  const projectId = params.get('projectId');
+  return { projectId: projectId || null, openDetail: params.get('detail') === '1' };
+}
+
 export function ProjectWorkbench(props: {
   fetcher?: FieldsFetcher;
   initialProjectId?: string;
@@ -217,12 +241,19 @@ export function ProjectWorkbench(props: {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
+  const [allLabels, setAllLabels] = useState<LabelOption[]>([]);
   const [milestones, setMilestones] = useState<MilestoneItem[]>([]);
   const [savedQueries, setSavedQueries] = useState<Array<{ id: string; name: string }>>([]);
   const tasksRef = useRef<TaskRow[]>([]);
   const versionsRef = useRef<Map<string, number>>(new Map());
 
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(props.initialProjectId ?? null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
+    () => props.initialProjectId ?? readProjectQueryFromUrl().projectId,
+  );
+  const [detailProjectId, setDetailProjectId] = useState<string | null>(() => {
+    const q = readProjectQueryFromUrl();
+    return q.openDetail ? (props.initialProjectId ?? q.projectId) : null;
+  });
   const [section, setSection] = useState<ProjectSection>('views');
   const [view, setView] = useState<ProjectViewKey>('swimlane');
   const [aiOpen, setAiOpen] = useState(false);
@@ -232,8 +263,7 @@ export function ProjectWorkbench(props: {
   const [quickTitle, setQuickTitle] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterCategory, setFilterCategory] = useState('');
-  const [groupOpen, setGroupOpen] = useState(false);
-  const [groupBy, setGroupBy] = useState<'none' | 'assignee' | 'priority'>('none');
+  const [boardGroupBy, setBoardGroupBy] = useState<'status' | 'assignee'>('status');
   const [sortIndex, setSortIndex] = useState(0);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
@@ -288,12 +318,14 @@ export function ProjectWorkbench(props: {
       fetcher('/api/v1/members').then(parseJson).catch(() => ({ members: [] })),
       fetcher('/api/v1/tasks?limit=500').then(parseJson).catch(() => ({ rows: [] })),
       fetcher('/api/v1/milestones').then(parseJson).catch(() => ({ milestones: [] })),
-    ]).then(([projectList, mBody, tBody, msBody]) => {
+      fetcher('/api/v1/labels').then(parseJson).catch(() => ({ labels: [] })),
+    ]).then(([projectList, mBody, tBody, msBody, lBody]) => {
       if (cancelled) return;
-      setSelectedProjectId((prev) => prev ?? (projectList[0]?.id ?? null));
+      setSelectedProjectId((prev) => (prev && projectList.some((p) => p.id === prev) ? prev : (projectList[0]?.id ?? null)));
       setMembers(Array.isArray(mBody.members) ? (mBody.members as MemberItem[]) : []);
       applyLoadedTasks(Array.isArray(tBody.rows) ? (tBody.rows as TaskRow[]) : []);
       setMilestones(Array.isArray(msBody.milestones) ? (msBody.milestones as MilestoneItem[]) : []);
+      setAllLabels(Array.isArray(lBody.labels) ? (lBody.labels as LabelOption[]) : []);
     });
     void loadSavedQueries();
     return () => {
@@ -337,16 +369,6 @@ export function ProjectWorkbench(props: {
     },
     [memberMap],
   );
-  const swimlaneOf = useCallback(
-    (assigneeId: string | null): 'human' | 'bot' => {
-      if (!assigneeId) return 'human';
-      const m = memberMap.get(assigneeId);
-      if (!m) return 'bot';
-      return m.kind === 'user' ? 'human' : 'bot';
-    },
-    [memberMap],
-  );
-
   const scopedRows = useMemo(
     () => (selectedProjectId ? tasks.filter((t) => t.projectId === selectedProjectId) : tasks),
     [selectedProjectId, tasks],
@@ -381,7 +403,9 @@ export function ProjectWorkbench(props: {
     return { total, done, review, blocked, overdue, rate: total > 0 ? done / total : 0 };
   }, [scopedRows]);
 
-  const focusOrToggleQuickCreate = () => {
+  const openCreateDialog = () => {
+    setQuickTitle('');
+    showError(null);
     setQuickOpen(true);
   };
 
@@ -418,14 +442,32 @@ export function ProjectWorkbench(props: {
     });
     return async (event: Parameters<typeof base>[0]) => {
       try {
-        await base(event);
+        const prevTask = tasksRef.current.find((t) => t.id === event.itemId);
+        const nextAssignee = event.rowGroupKey ?? null;
+        const assigneeChanged = boardGroupBy === 'assignee' && (prevTask?.assigneeId ?? null) !== nextAssignee;
+        const statusChanged = event.columnKey !== event.previousColumnKey;
+
+        if (assigneeChanged) {
+          const expectedVersion = versionsRef.current.get(event.itemId) ?? prevTask?.version ?? 1;
+          const body = await parseJson(await fetcher(`/api/v1/tasks/${encodeURIComponent(event.itemId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ assigneeId: nextAssignee, expectedVersion }),
+          }));
+          const nextVersion = (body.task as TaskRow | undefined)?.version ?? expectedVersion + 1;
+          versionsRef.current.set(event.itemId, nextVersion);
+        }
+
+        if (event.kind !== 'move' || statusChanged) {
+          await base(event);
+        }
         await loadTasks();
       } catch (err) {
         showError(`状态命令被拒绝，已回滚卡片`);
         throw err;
       }
     };
-  }, [fetcher, loadTasks, showError]);
+  }, [boardGroupBy, fetcher, loadTasks, showError]);
 
   const resolveAssigneeId = (text: string): string | null => {
     const t = text.trim();
@@ -442,8 +484,6 @@ export function ProjectWorkbench(props: {
     setError(null);
     const prevTasks = tasksRef.current;
     const prevById = new Map(prevTasks.map((t) => [t.id, t]));
-    const nextIds = new Set(nextDraft.map((r) => String(r.id)));
-    const removed = prevTasks.filter((t) => !nextIds.has(t.id));
     const added = nextDraft.filter((r) => !prevById.has(String(r.id)));
     let changedCount = 0;
 
@@ -494,14 +534,6 @@ export function ProjectWorkbench(props: {
         }
       }
 
-      for (const row of removed) {
-        await parseJson(await fetcher(`/api/v1/tasks/${encodeURIComponent(row.id)}`, {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ expectedVersion: row.version }),
-        }));
-        changedCount += 1;
-      }
       for (const ar of added) {
         const title = extractTitleText(ar.title);
         if (!title) continue;
@@ -519,6 +551,24 @@ export function ProjectWorkbench(props: {
       await loadTasks().catch(() => undefined);
     } finally {
       tableSyncingRef.current = false;
+    }
+  };
+
+  const handleDeleteRow = async (id: string) => {
+    const row = tasksRef.current.find((t) => t.id === id);
+    if (!row) return;
+    setError(null);
+    try {
+      await parseJson(await fetcher(`/api/v1/tasks/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedVersion: row.version }),
+      }));
+      await loadTasks();
+      setNotice(`已删除「${row.title}」`);
+    } catch (err) {
+      showError(err instanceof Error ? err.message : String(err));
+      await loadTasks().catch(() => undefined);
     }
   };
 
@@ -681,13 +731,33 @@ export function ProjectWorkbench(props: {
   const kanbanCards = useMemo<KanbanCard[]>(
     () =>
       visibleRows
-        .filter((t) => t.statusCategory !== 'canceled')
+        .filter((t) => t.statusCategory !== 'canceled' && t.statusCategory !== 'todo')
         .map((t) => ({ ...taskToKanbanCard(rowToTaskViewModel(t as unknown as Record<string, unknown>)) })),
     [visibleRows],
   );
-  const swimlaneCards = useMemo(
-    () => kanbanCards.map((card) => ({ ...card, swimlane: swimlaneOf(card.assignee ?? null) })),
-    [kanbanCards, swimlaneOf],
+  const kanbanLabelDefs = useMemo<KanbanLabel[]>(
+    () =>
+      allLabels
+        .filter((l) => l.lifecycle !== 'archived')
+        .map((l) => ({
+          id: l.id,
+          name: l.name,
+          tone: labelColorTokenToKanbanTone(l.colorToken),
+        })),
+    [allLabels],
+  );
+
+  const projectNameOf = useCallback(
+    (projectId: string | null | undefined) => {
+      if (!projectId) return '未归属项目';
+      return projects.find((p) => p.id === projectId)?.name ?? projectId;
+    },
+    [projects],
+  );
+
+  const scopeProjects = useMemo(
+    () => (selectedProjectId ? projects.filter((p) => p.id === selectedProjectId) : projects),
+    [projects, selectedProjectId],
   );
 
   const tableRows = useMemo<DataTableRow[]>(
@@ -695,12 +765,62 @@ export function ProjectWorkbench(props: {
       visibleRows.map((r) => ({
         id: r.id,
         title: r.title,
+        project: {
+          href: `/projects?projectId=${encodeURIComponent(r.projectId)}&detail=1`,
+          label: projectNameOf(r.projectId),
+        },
         assignee: ownerLabel(r.assigneeId),
         status: statusLabelOf(r.statusCategory),
         due: dayOf(r.dueDate),
       })),
-    [ownerLabel, visibleRows],
+    [ownerLabel, projectNameOf, visibleRows],
   );
+
+  const renderProjectLinks = (testId: string) => (
+    <div data-testid={testId} className="ledger-project-strip">
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginRight: 4 }}>
+        <Icon name="folder" size={12} />
+        <Text size="small" type="secondary">所属项目</Text>
+      </span>
+      {scopeProjects.map((p) => (
+        <Button
+          key={p.id}
+          className="ledger-link-btn"
+          text={p.name}
+          variant="link"
+          size="small"
+          onClick={() => setDetailProjectId(p.id)}
+        />
+      ))}
+    </div>
+  );
+
+  const openTaskDetail = useCallback(
+    (taskId: string) => navigate(`/tasks/detail?taskId=${encodeURIComponent(taskId)}`),
+    [navigate],
+  );
+
+  const handleListClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    const anchor = target.closest('a');
+    if (anchor) {
+      const href = anchor.getAttribute('href') ?? '';
+      if (href.includes('projectId=')) {
+        const projectId = new URL(href, window.location.origin).searchParams.get('projectId');
+        if (projectId) {
+          e.preventDefault();
+          setDetailProjectId(projectId);
+        }
+      }
+      return;
+    }
+    const titleCell = target.closest('.pactor-agent-table__title');
+    if (titleCell) {
+      const rowId = titleCell.closest('tr[data-row]')?.getAttribute('data-row');
+      if (rowId) openTaskDetail(rowId);
+    }
+  };
 
   const ganttData = useMemo(() => {
     const groupIds: Array<{ id: string; name: string }> = [];
@@ -728,12 +848,13 @@ export function ProjectWorkbench(props: {
     [visibleRows],
   );
 
-  const calendarSources = useMemo(() => [{ id: 'tasks', name: '任务截止日期', color: '#2563eb' }], []);
+  const calendarSources = useMemo(() => [{ id: 'tasks', name: '任务截止日期', color: '#2b7fff' }], []);
 
   const panelBoxStyle: React.CSSProperties = {
-    background: 'var(--card, #fff)',
-    border: '1px solid var(--border, #e5e5e5)',
-    borderRadius: 10,
+    background: 'var(--card)',
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radius, 10px)',
+    boxShadow: 'none',
     padding: '10px 14px',
     minWidth: 0,
   };
@@ -769,6 +890,24 @@ export function ProjectWorkbench(props: {
       case 'overview':
         return (
           <div data-testid="pv-overview" style={{ display: 'grid', gap: 14 }}>
+            {projects.length > 0 && (
+              <div data-testid="project-overview-projects" style={{ display: 'grid', gap: 6 }}>
+                <Text strong size="small">全部项目（点击项目名查看详情）</Text>
+                <Flex direction="vertical" gap={4} align="start">
+                  {projects.map((p) => {
+                    const pTasks = tasks.filter((t) => t.projectId === p.id && t.statusCategory !== 'canceled');
+                    return (
+                      <Flex key={p.id} gap={10} align="center" wrap>
+                        <Button className="ledger-link-btn" text={p.name} variant="link" size="small" onClick={() => setDetailProjectId(p.id)} />
+                        <Text size="small" type="secondary">
+                          {`任务 ${pTasks.length} 项${p.id === selectedProjectId ? ' · 当前选中' : ''}`}
+                        </Text>
+                      </Flex>
+                    );
+                  })}
+                </Flex>
+              </div>
+            )}
             <ProgressBreakdownCard
               title={`项目进度 · ${targetProjectName}`}
               completionRate={stats.rate}
@@ -787,7 +926,7 @@ export function ProjectWorkbench(props: {
             <Flex direction="vertical" gap={6} align="start">
               {visibleRows.slice(0, 6).map((r) => (
                 <Flex key={r.id} gap={10} align="center" wrap>
-                  <Button text={r.title} variant="link" size="small" onClick={() => navigate(`/tasks/board?taskId=${encodeURIComponent(r.id)}`)} />
+                  <Button text={r.title} variant="link" size="small" onClick={() => openTaskDetail(r.id)} />
                   <Tag text={statusLabelOf(r.statusCategory)} color={r.statusCategory === 'blocked' ? 'error' : r.statusCategory === 'review' ? 'warning' : 'default'} />
                   <Text size="small" type="secondary">{`${ownerLabel(r.assigneeId)} · 截止 ${dayOf(r.dueDate) || '—'}`}</Text>
                 </Flex>
@@ -798,33 +937,86 @@ export function ProjectWorkbench(props: {
 
       case 'list':
         return (
-          <div data-testid="pv-list" style={{ minWidth: 0 }}>
-            <DataTable
-              title={selectedProject ? `${selectedProject.name} · 任务列表` : '全部项目任务列表'}
-              columns={TABLE_COLUMNS}
-              rows={tableRows}
-              tagTones={STATUS_TONES}
-              editable
-              paginate={false}
-              onRowsChange={(next) => void handleTableRowsChange(next)}
-            />
+          <div data-testid="pv-list" style={{ minWidth: 0, display: 'grid', gap: 8 }} onClick={handleListClick}>
+            {renderProjectLinks('list-project-links')}
+            <DataTableDeleteGuard
+              onDelete={handleDeleteRow}
+              resolveTitle={(id) => tasksRef.current.find((t) => t.id === id)?.title ?? id}
+              description="删除后将从任务列表中移除且不可撤销。"
+            >
+              <DataTable
+                title={selectedProject ? `${selectedProject.name} · 任务列表` : '全部项目任务列表'}
+                columns={TABLE_COLUMNS}
+                rows={tableRows}
+                tagTones={STATUS_TONES}
+                editable
+                paginate={false}
+                onRowOpen={(row) => openTaskDetail(String(row.id))}
+                onRowsChange={(next) => void handleTableRowsChange(next)}
+              />
+            </DataTableDeleteGuard>
           </div>
         );
 
       case 'swimlane':
         return (
-          <div data-testid="pv-swimlane" style={{ minWidth: 0 }}>
+          <div data-testid="pv-swimlane" className="ledger-swimlane ledger-pipeline" style={{ minWidth: 0, display: 'grid', gap: 8 }}>
+            {renderProjectLinks('swimlane-project-links')}
             <ProOrFallbackView resetKey={`swimlane-${view}`} fallbackRows={visibleRows.map((r) => ({ id: r.id, title: r.title }))}>
-              <Kanban
-                columns={KANBAN_COLUMNS}
-                cards={swimlaneCards}
+              <KanbanBoard
+                columns={SWIMLANE_COLUMNS}
+                cards={kanbanCards}
                 people={kanbanPeople}
+                labels={kanbanLabelDefs}
+                groupBy={boardGroupBy}
+                onGroupByChange={(next) => {
+                  if (next === 'status' || next === 'assignee') setBoardGroupBy(next);
+                }}
                 height={compact ? 440 : 540}
                 onItemChange={onKanbanItemChange}
                 onItemChangeError={(e) => showError(e instanceof Error ? e.message : String(e))}
-                rowGroupBy={groupBy === 'assignee' ? 'assignee' : groupBy === 'priority' ? 'priority' : 'swimlane'}
-                rowGroupLabels={groupBy === 'none' ? [{ value: 'human', label: '人员' }, { value: 'bot', label: 'Bot' }] : undefined}
-                layout={{ columnNewButton: false, columnHeaderAdd: false, panel: 'overlay' }}
+                editorMode="external"
+                onSelectedCardChange={(card) => { if (card) openTaskDetail(card.id); }}
+                onCreateRequest={() => openCreateDialog()}
+                cardFieldsRender={({ item }) => {
+                  const cardProjectId =
+                    item.projectId ?? visibleRows.find((t) => t.id === item.id)?.projectId ?? targetProjectId;
+                  return (
+                    <span data-testid={`swimlane-project-link-${item.id}`}>
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        className="swimlane-project-entry"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDetailProjectId(cardProjectId);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setDetailProjectId(cardProjectId);
+                          }
+                        }}
+                      >
+                        <Icon name="folder" size={12} />
+                        <span>{projectNameOf(cardProjectId)}</span>
+                      </span>
+                    </span>
+                  );
+                }}
+                layout={{
+                  header: false,
+                  groupToggle: true,
+                  priorityFilter: true,
+                  labelFilter: true,
+                  assigneeFilter: true,
+                  search: true,
+                  scrollControls: true,
+                  columnNewButton: false,
+                  columnHeaderAdd: false,
+                  panel: 'overlay',
+                }}
               />
             </ProOrFallbackView>
           </div>
@@ -832,7 +1024,8 @@ export function ProjectWorkbench(props: {
 
       case 'gantt':
         return (
-          <div data-testid="pv-gantt" style={{ minWidth: 0 }}>
+          <div data-testid="pv-gantt" style={{ minWidth: 0, display: 'grid', gap: 8 }}>
+            {renderProjectLinks('gantt-project-links')}
             <ProOrFallbackView resetKey={`gantt-${view}`} fallbackRows={visibleRows.map((r) => ({ id: r.id, title: r.title }))}>
               <GanttChart
                 title="项目甘特图"
@@ -841,6 +1034,7 @@ export function ProjectWorkbench(props: {
                 milestones={ganttData.markers}
                 height={compact ? 420 : 520}
                 onChange={(ev) => void handleGanttChange(ev)}
+                onTaskSelect={({ task }) => { if (task) openTaskDetail(task.id); }}
               />
             </ProOrFallbackView>
           </div>
@@ -848,20 +1042,23 @@ export function ProjectWorkbench(props: {
 
       case 'calendar':
         return (
-          <div data-testid="pv-calendar" style={{ height: 560, minWidth: 0 }}>
-            <ProOrFallbackView resetKey={`calendar-${view}`} fallbackRows={visibleRows.map((r) => ({ id: r.id, title: r.title }))}>
-              <CalendarBoard
-                events={calendarEvents}
-                calendars={calendarSources}
-                defaultView="month"
-                views={['month', 'week', 'agenda']}
-                showSidebar={false}
-                chrome="standalone"
-                editorMode="none"
-                onChange={handleCalendarChange}
-                onEventSelect={(ev: CalendarEvent) => navigate(`/tasks/board?taskId=${encodeURIComponent(ev.id)}`)}
-              />
-            </ProOrFallbackView>
+          <div data-testid="pv-calendar" style={{ minWidth: 0, display: 'grid', gap: 8 }}>
+            {renderProjectLinks('calendar-project-links')}
+            <div style={{ height: 560, minWidth: 0 }}>
+              <ProOrFallbackView resetKey={`calendar-${view}`} fallbackRows={visibleRows.map((r) => ({ id: r.id, title: r.title }))}>
+                <CalendarBoard
+                  events={calendarEvents}
+                  calendars={calendarSources}
+                  defaultView="month"
+                  views={['month', 'week', 'agenda']}
+                  showSidebar={false}
+                  chrome="standalone"
+                  editorMode="external"
+                  onChange={handleCalendarChange}
+                  onEventSelect={(ev: CalendarEvent) => openTaskDetail(ev.id)}
+                />
+              </ProOrFallbackView>
+            </div>
           </div>
         );
     }
@@ -874,17 +1071,13 @@ export function ProjectWorkbench(props: {
 
   return (
     <div data-testid="project-workbench" style={{ display: 'grid', gap: 12, width: '100%', minWidth: 0 }}>
-      {(error || notice) && (
-        <Flex direction="vertical" gap={6} align="start">
-          {error && <Alert message={error} variant="error" showIcon />}
-          {notice && <div role="status"><Text size="small" type="secondary">{notice}</Text></div>}
-        </Flex>
-      )}
+      {error ? <Message content={error} variant="error" /> : null}
+      {notice ? <Message content={notice} variant="success" /> : null}
 
-      <div data-testid="project-topbar" style={panelBoxStyle}>
-        <Flex justify="space-between" align="center" wrap gap={12}>
+      <div data-testid="project-topbar" className="ledger-page-head app-sticky-head">
+        <Flex justify="space-between" align="center" wrap gap={12} style={{ width: '100%' }}>
           <Flex align="center" gap={10} wrap>
-            <Text strong>项目</Text>
+            <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.15, fontWeight: 500, letterSpacing: '-0.02em' }}>项目</h1>
             <Text type="secondary">/</Text>
             <label htmlFor="project-wb-select" style={srOnlyStyle}>项目选择</label>
             <Select
@@ -901,6 +1094,7 @@ export function ProjectWorkbench(props: {
             />
           </Flex>
           <Flex align="center" gap={4} wrap>
+            <Button text="项目详情" size="small" variant="text" onClick={() => selectedProject && setDetailProjectId(selectedProject.id)} disabled={!selectedProject} />
             <Button text="成员" size="small" variant={section === 'members' ? 'primary' : 'text'} onClick={() => setSection('members')} />
             <Button text="进度" size="small" variant={section === 'progress' ? 'primary' : 'text'} onClick={() => setSection('progress')} />
             <Button text="设置" size="small" variant={section === 'settings' ? 'primary' : 'text'} onClick={() => setSection('settings')} />
@@ -909,42 +1103,31 @@ export function ProjectWorkbench(props: {
         </Flex>
       </div>
 
-      <div data-testid="project-view-switcher" style={{ ...panelBoxStyle, overflowX: 'auto' }}>
-        <Segmented
-          options={VIEW_OPTIONS}
-          value={section === 'views' ? view : ''}
-          onChange={(v) => {
-            setView(String(v) as ProjectViewKey);
-            setSection('views');
-          }}
-        />
-      </div>
-
       <div style={{ display: 'grid', gridTemplateColumns: aiOpen ? 'minmax(0, 1fr) 360px' : 'minmax(0, 1fr)', gap: 12, alignItems: 'start' }} className="project-wb-body">
-        <div style={panelBoxStyle}>
+        <div className="ledger-panel ledger-soft-panel" style={{ padding: '14px 16px' }}>
           <Flex direction="vertical" gap={12} align="start" style={{ width: '100%' }}>
-            <div data-testid="project-toolbar" style={{ width: '100%' }}>
-              <Flex gap={6} align="center" wrap>
-                <Button text="+ 新建" size="small" onClick={focusOrToggleQuickCreate} />
-                <Button text="筛选" size="small" variant={filterOpen ? 'primary' : 'default'} onClick={() => setFilterOpen((v) => !v)} />
-                <Button text="分组" size="small" variant={groupOpen ? 'primary' : 'default'} onClick={() => setGroupOpen((v) => !v)} />
-                <Button text={SORT_MODES[sortIndex % 3]!.label} size="small" onClick={() => setSortIndex((n) => (n + 1) % SORT_MODES.length)} />
-                <Button text="布局" size="small" variant={compact ? 'primary' : 'default'} onClick={() => setCompact((v) => !v)} />
-                <Button text="保存视图" size="small" variant={saveOpen ? 'primary' : 'default'} onClick={() => setSaveOpen((v) => !v)} />
-              </Flex>
-            </div>
-
-            {quickOpen && (
-              <div style={{ width: '100%', display: 'grid', gap: 4 }}>
-                <Flex gap={8} align="center" wrap>
-                  <div style={{ flex: '1 1 240px', maxWidth: 480 }}>
-                    <Input ariaLabel="项目内快捷新建" placeholder="输入任务标题" value={quickTitle} onChange={setQuickTitle} onSearch={() => void quickCreate()} size="small" />
-                  </div>
-                  <Button text="确认新建" size="small" variant="primary" onClick={() => void quickCreate()} disabled={busy} />
-                </Flex>
-                <Text size="small" type="secondary">{`创建到项目：${targetProjectName}`}</Text>
+            <div style={{ width: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <div data-testid="project-view-switcher" style={{ overflowX: 'auto', maxWidth: '100%' }}>
+                <Segmented
+                  options={VIEW_OPTIONS}
+                  value={section === 'views' ? view : ''}
+                  onChange={(v) => {
+                    setView(String(v) as ProjectViewKey);
+                    setSection('views');
+                  }}
+                />
               </div>
-            )}
+
+              <div data-testid="project-toolbar">
+                <Flex gap={6} align="center" wrap>
+                  <Button text="+ 新建" size="small" variant="primary" onClick={openCreateDialog} />
+                  <Button text="筛选" size="small" variant={filterOpen ? 'default' : 'text'} onClick={() => setFilterOpen((v) => !v)} />
+                  <Button text={SORT_MODES[sortIndex % 3]!.label} size="small" variant="text" onClick={() => setSortIndex((n) => (n + 1) % SORT_MODES.length)} />
+                  <Button text="布局" size="small" variant={compact ? 'default' : 'text'} onClick={() => setCompact((v) => !v)} />
+                  <Button text="保存视图" size="small" variant={saveOpen ? 'default' : 'text'} onClick={() => setSaveOpen((v) => !v)} />
+                </Flex>
+              </div>
+            </div>
 
             {filterOpen && (
               <div data-testid="project-filter-bar" style={{ width: '100%' }}>
@@ -952,16 +1135,6 @@ export function ProjectWorkbench(props: {
                   options={[{ label: '全部', value: '' }, ...STATUS_CATEGORIES.map((s) => ({ label: s.label, value: s.value }))]}
                   value={filterCategory}
                   onChange={(v) => setFilterCategory(String(v))}
-                />
-              </div>
-            )}
-
-            {groupOpen && (
-              <div data-testid="project-group-bar">
-                <Segmented
-                  options={[{ label: '不分组', value: 'none' }, { label: '负责人', value: 'assignee' }, { label: '优先级', value: 'priority' }]}
-                  value={groupBy}
-                  onChange={(v) => setGroupBy(String(v) as 'none' | 'assignee' | 'priority')}
                 />
               </div>
             )}
@@ -1054,7 +1227,8 @@ export function ProjectWorkbench(props: {
         {aiOpen && (
           <div
             data-testid="project-ai-panel"
-            style={{ border: '1px solid var(--border, #e5e5e5)', borderRadius: 10, background: 'var(--card, #fff)', overflow: 'hidden', height: 680, minWidth: 0 }}
+            className="ledger-chat-panel"
+            style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius, 10px)', background: 'var(--card)', overflow: 'hidden', height: 680, minWidth: 0 }}
           >
             <ChatServicesProvider value={chatServices}>
               <Chat
@@ -1090,7 +1264,51 @@ export function ProjectWorkbench(props: {
         <Tag text={`逾期 ${stats.overdue}`} color={stats.overdue > 0 ? 'warning' : 'default'} />
       </div>
 
+      {detailProjectId && (
+        <ProjectDetailDialog
+          projectId={detailProjectId}
+          fetcher={fetcher}
+          onClose={() => setDetailProjectId(null)}
+          onOpenProject={(id) => {
+            setSelectedProjectId(id);
+            setDetailProjectId(null);
+            setSection('views');
+          }}
+        />
+      )}
+
+      <Dialog open={quickOpen} onOpenChange={(open: boolean) => { if (!open) setQuickOpen(false); }}>
+        <DialogContent data-testid="project-create-dialog" className="quick-create-dialog sm:max-w-xl" closeLabel="关闭弹窗">
+          <DialogHeader>
+            <DialogTitle>新建任务</DialogTitle>
+          </DialogHeader>
+          <div className="label-dialog-form">
+            <div className="scheme-dialog-summary">
+              <Text size="small" type="secondary">创建到项目</Text>
+              <Tag text={targetProjectName} color="info" />
+            </div>
+            <div className="ms-field">
+              <label className="ms-label" htmlFor="project-quick-create-title">任务标题<span className="ms-required">*</span></label>
+              <Input
+                id="project-quick-create-title"
+                ariaLabel="项目内快捷新建"
+                size="middle"
+                value={quickTitle}
+                onChange={setQuickTitle}
+                onSearch={() => void quickCreate()}
+                placeholder="输入一句任务标题，回车快速创建"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button text="取消" size="middle" disabled={busy} onClick={() => setQuickOpen(false)} />
+            <Button text="确认新建" size="middle" variant="primary" loading={busy} disabled={!quickTitle.trim() || busy} onClick={() => void quickCreate()} />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <style>{`
+        [data-testid="pv-list"] .pactor-agent-table__title { cursor: pointer; }
         @media (max-width: 1080px) {
           .project-wb-body { grid-template-columns: minmax(0, 1fr) !important; }
         }
