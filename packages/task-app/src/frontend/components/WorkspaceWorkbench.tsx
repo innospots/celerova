@@ -133,7 +133,7 @@ export function WorkspaceWorkbench(props: {
   const tasksRef = useRef<TaskRow[]>([]);
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'today' | 'mine' | 'review'>('today');
+  const [activeTab, setActiveTab] = useState<'today' | 'mine' | 'review' | 'blocked'>('today');
   const [searchText, setSearchText] = useState('');
   const [quickTitle, setQuickTitle] = useState('');
 
@@ -436,6 +436,7 @@ export function WorkspaceWorkbench(props: {
     let list = scopedRows.filter((t) => {
       if (activeTab === 'today') return !['done', 'canceled'].includes(t.statusCategory);
       if (activeTab === 'mine') return t.assigneeId === currentUserId || t.ownerId === currentUserId;
+      if (activeTab === 'blocked') return t.statusCategory === 'blocked';
       return t.statusCategory === 'review';
     });
     if (searchText.trim()) {
@@ -477,11 +478,14 @@ export function WorkspaceWorkbench(props: {
 
   const completionPct = riskStats.total > 0 ? Math.round((riskStats.done / riskStats.total) * 100) : 0;
 
-  const projectBreakdowns = useMemo(() => projects.map((p) => {
-    const rows = tasks.filter((t) => t.projectId === p.id && t.statusCategory !== 'canceled');
-    const done = rows.filter((t) => t.statusCategory === 'done').length;
-    return { id: p.id, name: p.name, total: rows.length, done };
-  }), [projects, tasks]);
+  const projectBreakdowns = useMemo(() => {
+    const scoped = selectedProjectId ? projects.filter((p) => p.id === selectedProjectId) : projects;
+    return scoped.map((p) => {
+      const rows = tasks.filter((t) => t.projectId === p.id && t.statusCategory !== 'canceled');
+      const done = rows.filter((t) => t.statusCategory === 'done').length;
+      return { id: p.id, name: p.name, total: rows.length, done };
+    });
+  }, [projects, selectedProjectId, tasks]);
 
   const scopeProjectOptions = [
     { label: '全部工作空间', value: ALL_PROJECTS_VALUE },
@@ -557,7 +561,7 @@ export function WorkspaceWorkbench(props: {
               <span className="ws-metric-value">{overviewCounts.review}</span>
               <span className="ws-metric-label">待审核</span>
             </button>
-            <button type="button" data-testid="metric-blocked" className="ws-metric-tile" onClick={() => setActiveTab('today')}>
+            <button type="button" data-testid="metric-blocked" className={`ws-metric-tile${activeTab === 'blocked' ? ' is-active' : ''}`} onClick={() => setActiveTab('blocked')}>
               <span className="ws-metric-value">{overviewCounts.blocked}</span>
               <span className="ws-metric-label">阻塞</span>
             </button>
@@ -611,7 +615,9 @@ export function WorkspaceWorkbench(props: {
                 rows={tableRows}
                 tagTones={STATUS_TAG_TONES}
                 editable
-                paginate={false}
+                paginate
+                pageSize={20}
+                pageSizeOptions={[20, 50, 100]}
                 exportable
                 exportFileName="工作台任务"
                 emptyState={{

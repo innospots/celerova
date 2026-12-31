@@ -85,6 +85,17 @@ afterEach(() => {
   toastManager.close();
 });
 
+async function chooseReviewerOption(trigger: HTMLElement, label: string) {
+  fireEvent.click(trigger);
+  await waitFor(() => {
+    expect(Array.from(document.querySelectorAll('[role="option"]')).some((o) => o.textContent?.trim() === label)).toBe(true);
+  });
+  const opt = Array.from(document.querySelectorAll('[role="option"]')).find((o) => o.textContent?.trim() === label) as HTMLElement;
+  fireEvent.pointerDown(opt, { button: 0, pointerType: 'mouse' });
+  fireEvent.pointerUp(opt, { button: 0, pointerType: 'mouse' });
+  fireEvent.click(opt, { button: 0 });
+}
+
 describe('TaskReviewPanel 交付与审核面板', () => {
   it('提交交付并同时提审、审核通过按钮与回调、展示锁定版本', async () => {
     const { fetcher, calls } = makeReviewFetcher();
@@ -98,7 +109,7 @@ describe('TaskReviewPanel 交付与审核面板', () => {
     fireEvent.change(screen.getByLabelText('交付说明'), { target: { value: '**支持灰度**' } });
     fireEvent.change(screen.getByLabelText('交付链接'), { target: { value: 'https://example.com/pr/1, https://example.com/doc' } });
     fireEvent.change(screen.getByLabelText('验收标准'), { target: { value: '测试覆盖' } });
-    fireEvent.click(within(screen.getByTestId('reviewer-segmented')).getByText('王审核'));
+    await chooseReviewerOption(screen.getByLabelText('审核人'), '王审核');
     fireEvent.click(screen.getByRole('checkbox', { name: '同时提交审核' }));
     fireEvent.click(screen.getByRole('button', { name: '提交交付版本' }));
 
@@ -120,6 +131,22 @@ describe('TaskReviewPanel 交付与审核面板', () => {
     expect(screen.getByText('已通过')).toBeTruthy();
     expect(onTaskChanged).toHaveBeenCalled();
     expect(document.querySelector('[data-review-pending]')).toBeNull();
+  });
+
+  it('审核人使用下拉选择且表单 grid 轨道采用 minmax(0, 1fr)，避免成员较多时撑破容器宽度', async () => {
+    const { fetcher } = makeReviewFetcher();
+    render(<><Toaster /><TaskReviewPanel taskId="t-1" fetcher={fetcher} /></>);
+    await screen.findByTestId('reviewer-select');
+
+    expect(screen.queryByTestId('reviewer-segmented')).toBeNull();
+    expect(screen.getByLabelText('审核人')).toBeTruthy();
+    expect(screen.getByLabelText('审核人').textContent).toContain('项目成员审核');
+    const panel = screen.getByTestId('task-review-panel');
+    const formBox = screen.getByTestId('task-review-submit-form') as HTMLElement;
+    expect(formBox.style.minWidth).toBe('0px');
+    expect(formBox.style.gridTemplateColumns).toContain('minmax(0, 1fr)');
+    expect((panel.querySelector('[data-testid="artifacts-list"]') as HTMLElement).style.gridTemplateColumns).toContain('minmax(0, 1fr)');
+    expect((panel.querySelector('[data-testid="reviews-list"]') as HTMLElement).style.gridTemplateColumns).toContain('minmax(0, 1fr)');
   });
 
   it('单独发起审核、退回缺意见报错后填意见成功、撤回送审', async () => {

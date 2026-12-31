@@ -293,7 +293,7 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
                 <div
                   key={f.fieldId}
                   data-field-row={f.fieldId}
-                  className="settings-soft-row"
+                  className="settings-soft-row row-reveal-host"
                 >
                   <HoverCard side="bottom" align="start" openDelay={250} content={renderFieldHoverCard(f)}>
                     <div className="settings-row-summary">
@@ -303,10 +303,12 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
                       <Badge text={f.lifecycle === 'archived' ? '已归档' : '启用中'} variant={f.lifecycle === 'archived' ? 'secondary' : 'default'} />
                     </div>
                   </HoverCard>
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div className="row-reveal-actions" style={{ display: 'flex', gap: 2 }}>
                     <Button
                       text="编辑"
                       size="small"
+                      variant="text"
+                      className="btn-quiet"
                       onClick={() => {
                         setEditingExisting(true);
                         setDraft(fieldApiToDraft(f));
@@ -317,6 +319,8 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
                     <Button
                       text={f.lifecycle === 'archived' ? '恢复' : '归档'}
                       size="small"
+                      variant="text"
+                      className="btn-quiet"
                       onClick={() => void toggleLifecycle(f)}
                     />
                   </div>
@@ -379,7 +383,7 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
           ) : (
             <div style={{ display: 'grid', gap: 6 }}>
               {activeFields.map((f) => (
-                <div key={f.fieldId} className="settings-soft-row">
+                <div key={f.fieldId} className="settings-soft-row row-reveal-host">
                   <div className="binding-field-title">
                     <strong style={{ fontSize: 14 }}>{f.label}</strong>
                     <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{f.valueType}{f.cardinality === 'multiple' ? '（多值）' : ''}</span>

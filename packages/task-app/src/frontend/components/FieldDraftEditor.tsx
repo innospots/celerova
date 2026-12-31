@@ -194,7 +194,7 @@ export function FieldDraftEditor(props: {
         <div data-enum-options-section="true" className="field-draft-options">
           <div className="field-draft-options-head">
             <span className="field-draft-label">枚举选项（{options.length}）</span>
-            <Button text="添加选项" size="small" onClick={addOption} />
+            <Button text="添加选项" size="small" variant="text" className="btn-quiet" onClick={addOption} />
           </div>
           <div className="field-draft-option-labels" aria-hidden="true">
             <span>选项值（value）</span>
@@ -225,7 +225,7 @@ export function FieldDraftEditor(props: {
                 {locked ? (
                   <Tag text="已锁定" color="default" />
                 ) : (
-                  <Button text="移除" size="small" variant="text" onClick={() => patch({ options: options.filter((_, i) => i !== index) })} />
+                  <Button text="移除" size="small" variant="text" className="btn-quiet btn-quiet-danger" onClick={() => patch({ options: options.filter((_, i) => i !== index) })} />
                 )}
               </div>
             );

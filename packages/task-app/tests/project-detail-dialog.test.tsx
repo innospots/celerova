@@ -29,7 +29,16 @@ function makeDetailFetcher() {
       return ok({
         members: [
           { id: 'u-1', name: '张三', kind: 'user', role: 'admin' },
+          { id: 'u-3', name: '李四', kind: 'user', role: 'admin' },
           { id: 'u-2', name: '陈工', kind: 'user', role: 'editor' },
+          { id: 'u-4', name: '王五', kind: 'user', role: 'editor' },
+          { id: 'u-5', name: '赵六', kind: 'user', role: 'editor' },
+          { id: 'u-6', name: '孙七', kind: 'user', role: 'editor' },
+          { id: 'u-7', name: '周八', kind: 'user', role: 'editor' },
+          { id: 'u-8', name: '吴九', kind: 'user', role: 'editor' },
+          { id: 'u-9', name: '郑十', kind: 'user', role: 'editor' },
+          { id: 'bot-1', name: '回归 Bot', kind: 'bot', role: 'editor' },
+          { id: 'bot-2', name: '文档 Bot', kind: 'bot', role: 'editor' },
         ],
       });
     }
@@ -74,8 +83,31 @@ describe('ProjectDetailDialog 项目详情弹窗', () => {
     expect(within(dialog).getByText('公开')).toBeTruthy();
 
     const membersBox = within(dialog).getByTestId('project-detail-members');
-    expect(membersBox.textContent).toContain('张三');
-    expect(membersBox.textContent).toContain('陈工');
+    await waitFor(() => expect(within(membersBox).getByTestId('project-member-category-user')).toBeTruthy());
+    const userGroup = within(membersBox).getByTestId('project-member-category-user');
+    const botGroup = within(membersBox).getByTestId('project-member-category-bot');
+    expect(membersBox.querySelector('[data-slot="separator"]')).toBeNull();
+    expect(userGroup.compareDocumentPosition(botGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(userGroup.parentElement?.classList.contains('project-member-split')).toBe(true);
+    expect(botGroup.querySelectorAll('[data-slot="avatar-group-item"]')).toHaveLength(2);
+    const adminRow = within(userGroup).getByTestId('project-member-user-role-admin');
+    const editorRow = within(userGroup).getByTestId('project-member-user-role-editor');
+    expect(within(adminRow).getByText('管理员')).toBeTruthy();
+    expect(within(editorRow).getByText('编辑者')).toBeTruthy();
+    expect(adminRow.querySelectorAll('[data-slot="avatar-group-item"]')).toHaveLength(2);
+    expect(editorRow.querySelectorAll('[data-slot="avatar-group-item"]')).toHaveLength(7);
+    expect(userGroup.querySelector('[data-slot="avatar-group-more"]')).toBeNull();
+    expect(botGroup.querySelector('[data-slot="avatar-group-more"]')).toBeNull();
+    expect(adminRow.compareDocumentPosition(editorRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(adminRow).getByRole('img', { name: '张三' })).toBeTruthy();
+    expect(within(adminRow).getByRole('img', { name: '李四' })).toBeTruthy();
+    expect(within(adminRow).queryByRole('img', { name: '陈工' })).toBeNull();
+    expect(within(editorRow).getByRole('img', { name: '陈工' })).toBeTruthy();
+    expect(within(userGroup).queryByRole('img', { name: '回归 Bot' })).toBeNull();
+    expect(within(botGroup).getByRole('img', { name: '回归 Bot' })).toBeTruthy();
+    expect(within(botGroup).getByRole('img', { name: '文档 Bot' })).toBeTruthy();
+    expect(membersBox.querySelector('[data-kind="agent"]')).toBeNull();
+    expect(botGroup.textContent).toContain('编辑者 2');
 
     const statsBox = within(dialog).getByTestId('project-detail-stats');
     expect(statsBox.textContent).toContain('50%');

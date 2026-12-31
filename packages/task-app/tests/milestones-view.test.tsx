@@ -218,11 +218,12 @@ describe('MilestonesView 里程碑管理页面', () => {
     await waitFor(() => expect(document.querySelector('[data-milestone-task="t-cand"]')).toBeNull());
     expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('/tasks/t-cand'))).toBe(true);
 
-    // 达成第一次被守卫 422 拒绝并展示 reason；重试成功
+    // 达成第一次被守卫 422 拒绝并展示友好中文原因；重试成功
     fireEvent.click(screen.getByRole('button', { name: '确认达成' }));
     await waitFor(() => {
       const errorToasts = Array.from(document.querySelectorAll('[data-slot="toast"][data-type="error"]'));
-      expect(errorToasts.some((el) => el.textContent?.includes('milestone_required_tasks_unfinished'))).toBe(true);
+      expect(errorToasts.some((el) => el.textContent?.includes('还有 3 项必做任务未完成，完成或豁免后才能确认达成'))).toBe(true);
+      expect(errorToasts.some((el) => el.textContent?.includes('milestone_required_tasks_unfinished'))).toBe(false);
     });
     expect(document.body.querySelector('[data-slot="message"]')).toBeTruthy();
     expect(document.body.querySelector('[role="alert"]')).toBeNull();
@@ -231,6 +232,7 @@ describe('MilestonesView 里程碑管理页面', () => {
       const detail = screen.getByTestId('milestone-detail');
       expect(within(detail).getByText('已达成')).toBeTruthy();
     });
+    await screen.findByText('里程碑已确认达成');
   });
 
   it('里程碑列表与详情中的所属项目名可点击查看项目详情', async () => {

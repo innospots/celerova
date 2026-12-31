@@ -171,6 +171,68 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
   return (await res.json().catch(() => ({}))) as Record<string, unknown>;
 }
 
+const LIFECYCLE_SUCCESS_LABELS: Record<string, string> = {
+  active: '里程碑状态已更新为推进中',
+  pending_acceptance: '里程碑已提交验收',
+  achieved: '里程碑已确认达成',
+  canceled: '里程碑已取消',
+};
+
+function milestoneErrorMessage(
+  body: Record<string, unknown>,
+  status: number,
+  context?: { remainingRequiredCount?: number; targetLifecycle?: string },
+): string {
+  const reason = typeof body.reason === 'string' ? body.reason : '';
+  const code = reason || (typeof body.error === 'string' ? body.error : '');
+  const remaining = context?.remainingRequiredCount;
+
+  if (code === 'milestone_required_tasks_unfinished') {
+    return remaining !== undefined && remaining > 0
+      ? `还有 ${remaining} 项必做任务未完成，完成或豁免后才能确认达成`
+      : '必做任务尚未全部完成，完成或豁免后才能确认达成';
+  }
+  if (code.startsWith('invalid_milestone_transition')) {
+    const targetLabel = context?.targetLifecycle ? (LIFECYCLE_LABELS[context.targetLifecycle] ?? context.targetLifecycle) : '';
+    return targetLabel ? `当前状态不支持流转为「${targetLabel}」，请刷新后重试` : '当前状态不支持该流转操作，请刷新后重试';
+  }
+  if (code.startsWith('task_not_in_project')) return '所选任务不属于当前项目，无法加入里程碑';
+  if (code.startsWith('task_not_linked_to_milestone')) return '该任务未关联到当前里程碑，请刷新列表后重试';
+
+  const messages: Record<string, string> = {
+    milestone_archived: '里程碑已归档，无法执行该操作',
+    milestone_achieved_locked: '里程碑已达成并锁定，如需调整请先「重开」',
+    invalid_milestone_owner: '所选负责人不属于当前工作空间，请重新选择',
+    milestone_title_required: '请填写里程碑名称',
+    invalid_targetDay: '目标日期格式不正确，请重新选择',
+    invalid_acceptance_mode: '验收方式不正确，请选择人工确认或自动达成',
+    invalid_milestone_lifecycle: '里程碑状态值不合法',
+    expected_version_required: '缺少数据版本号，请刷新后重试',
+    version_conflict: '里程碑刚被其他人修改过，已为你刷新最新内容，请再次操作',
+    idempotency_conflict: '相同请求正在处理中，请勿重复提交',
+    forbidden: '没有权限执行此操作，需要项目管理员或编辑权限',
+    'milestone.manage.forbidden': '没有权限管理该里程碑，需要项目管理员或编辑权限',
+    'milestone.members.forbidden': '没有权限调整里程碑任务，需要项目管理员或编辑权限',
+    'milestone.create.forbidden': '没有权限在该项目创建里程碑',
+    exempt_reason_required: '将必做任务设为豁免时，请填写豁免原因',
+    quick_task_factory_required: '暂时无法快速创建任务，请稍后再试',
+    invalid_task_ids: '任务选择无效，请重新勾选',
+    invalid_new_tasks: '快速创建的任务参数不正确',
+    invalid_project_id: '所属项目不正确，请重新选择',
+    invalid_body: '提交的数据格式不正确',
+    not_found: '里程碑不存在或已被删除',
+    unauthenticated: '登录已过期，请重新登录后再操作',
+    workspace_membership_required: '你已不在当前工作空间中，请联系管理员',
+    internal_error: '服务暂时出现异常，请稍后重试',
+  };
+  if (messages[code]) return messages[code];
+  if (status === 403) return '没有权限执行此操作';
+  if (status === 404) return '里程碑不存在或已被删除';
+  if (status === 409) return '数据版本已变化，请刷新后重试';
+  if (status >= 500) return '服务暂时出现异常，请稍后重试';
+  return `操作未能完成（${code || status}），请稍后重试`;
+}
+
 export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
   const fetcher = props?.fetcher ?? defaultFetcher;
 
@@ -344,7 +406,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         }),
       });
       const body = await readJson(res);
-      if (!res.ok) throw new Error(String(body.reason ?? body.error ?? res.status));
+      if (!res.ok) throw new Error(milestoneErrorMessage(body, res.status));
       const created = body.milestone as MilestoneItem;
       setCTitle('');
       setCTargetDay('');
@@ -367,7 +429,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         body: JSON.stringify({ expectedVersion: m.version }),
       });
       const body = await readJson(res);
-      if (!res.ok) throw new Error(String(body.reason ?? body.error ?? res.status));
+      if (!res.ok) throw new Error(milestoneErrorMessage(body, res.status));
       if (selectedRef.current?.id === m.id) setSelected(null);
       await loadMilestones();
       setNotice('里程碑已归档（关联任务未删除）');
@@ -387,10 +449,17 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         body: JSON.stringify({ expectedVersion: cur.version, lifecycle: nextLifecycle }),
       });
       const body = await readJson(res);
-      if (!res.ok) throw new Error(String(body.reason ?? body.error ?? res.status));
+      if (!res.ok) {
+        if (body.error === 'version_conflict') {
+          await loadMilestones().catch(() => undefined);
+          await loadDetailTasks(cur.id, categoryFilter).catch(() => undefined);
+        }
+        throw new Error(milestoneErrorMessage(body, res.status, { remainingRequiredCount: cur.summary?.remainingRequiredCount, targetLifecycle: nextLifecycle }));
+      }
       if (body.milestone) setSelected(body.milestone as MilestoneItem);
       await loadDetailTasks(cur.id, categoryFilter);
       await loadMilestones();
+      setNotice(LIFECYCLE_SUCCESS_LABELS[nextLifecycle] ?? '里程碑状态已更新');
     } catch (err) {
       setDetailError(err instanceof Error ? err.message : String(err));
     }
@@ -411,7 +480,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         }),
       });
       const body = await readJson(res);
-      if (!res.ok) throw new Error(String(body.reason ?? body.error ?? res.status));
+      if (!res.ok) throw new Error(milestoneErrorMessage(body, res.status));
       setEditOpen(false);
       await refreshCurrent();
       setNotice('里程碑已更新');
@@ -431,7 +500,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         body: JSON.stringify({ taskIds: checkedCandidates, primary: addPrimary, expectedVersion: cur.version }),
       });
       const body = await readJson(res);
-      if (!res.ok) throw new Error(String(body.reason ?? body.error ?? res.status));
+      if (!res.ok) throw new Error(milestoneErrorMessage(body, res.status));
       if (body.milestone) setSelected(body.milestone as MilestoneItem);
       setCheckedCandidates([]);
       await refreshCurrent();
@@ -451,7 +520,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         body: JSON.stringify({ newTasks: [{ title: quickTitle.trim() }], expectedVersion: cur.version }),
       });
       const body = await readJson(res);
-      if (!res.ok) throw new Error(String(body.reason ?? body.error ?? res.status));
+      if (!res.ok) throw new Error(milestoneErrorMessage(body, res.status));
       if (body.milestone) setSelected(body.milestone as MilestoneItem);
       setQuickTitle('');
       await refreshCurrent();
@@ -471,7 +540,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         body: JSON.stringify({ ...patch, expectedVersion: cur.version }),
       });
       const body = await readJson(res);
-      if (!res.ok) throw new Error(String(body.reason ?? body.error ?? res.status));
+      if (!res.ok) throw new Error(milestoneErrorMessage(body, res.status));
       if (body.milestone) setSelected(body.milestone as MilestoneItem);
       await refreshCurrent();
     } catch (err) {
@@ -490,7 +559,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         body: JSON.stringify({ expectedVersion: cur.version }),
       });
       const body = await readJson(res);
-      if (!res.ok) throw new Error(String(body.reason ?? body.error ?? res.status));
+      if (!res.ok) throw new Error(milestoneErrorMessage(body, res.status));
       if (body.milestone) setSelected(body.milestone as MilestoneItem);
       await refreshCurrent();
       setNotice('已移出关联（任务未删除）');
@@ -669,14 +738,15 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                   <div className="ms-detail-action-bar">
                     <div className="ms-action-group">
                       {nextTransitions(selected.lifecycle).map((t) => (
-                        <Button key={t.next} text={t.label} size="middle" variant={t.next === 'achieved' ? 'primary' : 'default'} onClick={() => void runLifecycleChange(t.next)} />
+                        <Button key={t.next} text={t.label} size="small" variant={t.next === 'achieved' ? 'primary' : 'text'} className={t.next === 'achieved' ? undefined : 'btn-quiet'} onClick={() => void runLifecycleChange(t.next)} />
                       ))}
                     </div>
                     <div className="ms-action-group">
                       <Button
                         text="编辑信息"
-                        size="middle"
-                        variant="default"
+                        size="small"
+                        variant="text"
+                        className="btn-quiet"
                         onClick={() => {
                           setEditOpen((v) => !v);
                           setEditTitle(selected.title);
@@ -691,7 +761,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                         danger
                         onConfirm={() => void handleArchive(selected)}
                       >
-                        <Button text="归档" size="middle" />
+                        <Button text="归档" size="small" variant="text" danger className="btn-quiet btn-quiet-danger" />
                       </Popconfirm>
                     </div>
                   </div>
@@ -715,7 +785,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                       </div>
                     </div>
                     <div className="ms-edit-actions">
-                      <Button text="取消编辑" size="middle" onClick={() => setEditOpen(false)} />
+                      <Button text="取消编辑" size="middle" variant="text" onClick={() => setEditOpen(false)} />
                       <Button text="保存里程碑修改" size="middle" variant="primary" disabled={!editTitle.trim()} onClick={() => void handleSaveEdit()} />
                     </div>
                   </div>
@@ -807,7 +877,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                       </div>
                     ) : (
                       displayTasks.map((t) => (
-                        <div key={t.id} data-milestone-task={t.id} className="ms-task-item">
+                        <div key={t.id} data-milestone-task={t.id} className="ms-task-item row-reveal-host">
                           <div className="ms-task-top">
                             <div className="ms-task-head-text">
                               <strong className="ms-task-title">{t.title}</strong>
@@ -819,12 +889,12 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                               </div>
                             </div>
                             {!selected.archivedAt && selected.lifecycle !== 'achieved' && (
-                              <div className="ms-task-actions">
+                              <div className="ms-task-actions row-reveal-actions">
                                 {t.milestoneLink?.relationRole !== 'primary' && (
-                                  <Button text="设为主归属" size="small" onClick={() => void handleLinkPatch(t.id, { primary: true })} />
+                                  <Button text="设为主归属" size="small" variant="text" className="btn-quiet" onClick={() => void handleLinkPatch(t.id, { primary: true })} />
                                 )}
                                 {t.statusCategory === 'canceled' && !t.milestoneLink?.exempted && (
-                                  <Button text="豁免" size="small" onClick={() => { setExemptTargetId(t.id); setExemptReason(''); }} />
+                                  <Button text="豁免" size="small" variant="text" className="btn-quiet" onClick={() => { setExemptTargetId(t.id); setExemptReason(''); }} />
                                 )}
                                 <Popconfirm
                                   title={`确认将「${t.title}」移出里程碑？`}
@@ -834,7 +904,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                                   danger
                                   onConfirm={() => void handleRemoveTask(t.id)}
                                 >
-                                  <Button text="移出" size="small" />
+                                  <Button text="移出" size="small" variant="text" danger className="btn-quiet btn-quiet-danger" />
                                 </Popconfirm>
                               </div>
                             )}
@@ -870,7 +940,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                         <div className="milestone-quick-input">
                           <Input ariaLabel="里程碑内新建任务标题" value={quickTitle} placeholder="输入新任务标题，创建后加入本里程碑" onChange={setQuickTitle} size="middle" onSearch={() => void handleQuickCreate()} />
                         </div>
-                        <Button text="快速创建并加入" variant="primary" size="middle" onClick={() => void handleQuickCreate()} />
+                        <Button text="快速创建并加入" variant="primary" size="small" onClick={() => void handleQuickCreate()} />
                       </div>
                     </div>
 
@@ -881,7 +951,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                         <span className="ms-label">从项目已有任务加入</span>
                         <div className="ms-add-sub-actions">
                           <Checkbox label="设为主归属" value={addPrimary} onChange={setAddPrimary} />
-                          <Button text="加入选中任务" size="middle" disabled={checkedCandidates.length === 0} onClick={() => void handleAddSelectedCandidates()} />
+                          <Button text="加入选中任务" size="small" disabled={checkedCandidates.length === 0} onClick={() => void handleAddSelectedCandidates()} />
                         </div>
                       </div>
                       {candidates.length === 0 ? (
@@ -907,7 +977,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
               </div>
             </div>
             <div className="milestone-drawer-footer">
-              <Button text="关闭详情" size="middle" onClick={() => { setSelected(null); setEditOpen(false); }} />
+              <Button text="关闭详情" size="small" variant="text" className="btn-quiet" onClick={() => { setSelected(null); setEditOpen(false); }} />
             </div>
           </DrawerContent>
         ) : null}

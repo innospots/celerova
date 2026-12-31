@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Flex, Message, Progress, Separator, Statistic, Tag, Text } from '@pactor-app/ui/components';
+import { AvatarGroup, Badge, Button, Flex, Message, Progress, Separator, Statistic, Tag, Text, type AvatarProps } from '@pactor-app/ui/components';
 import {
   Dialog,
   DialogContent,
@@ -82,6 +82,46 @@ function localToday(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+const ROLE_GROUP_ORDER = ['owner', 'admin', 'editor', 'viewer', 'member'];
+
+function groupByRole(members: ProjectMemberItem[]): Array<{ role: string; label: string; list: ProjectMemberItem[] }> {
+  const byRole = new Map<string, ProjectMemberItem[]>();
+  for (const m of members) {
+    const role = m.role && ROLE_LABELS[m.role] ? m.role : 'member';
+    const list = byRole.get(role) ?? [];
+    list.push(m);
+    byRole.set(role, list);
+  }
+  return ROLE_GROUP_ORDER
+    .filter((role) => byRole.has(role))
+    .map((role) => ({ role, label: ROLE_LABELS[role], list: byRole.get(role)! }));
+}
+
+function roleSummaryOf(members: ProjectMemberItem[]): string {
+  const counts = new Map<string, number>();
+  for (const m of members) {
+    const key = m.role && ROLE_LABELS[m.role] ? m.role : 'member';
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return ROLE_GROUP_ORDER
+    .filter((role) => (counts.get(role) ?? 0) > 0)
+    .map((role) => `${ROLE_LABELS[role]} ${counts.get(role)}`)
+    .join(' · ');
+}
+
+function toAvatarItems(members: ProjectMemberItem[]): AvatarProps[] {
+  return members.map((m) => {
+    if (m.kind !== 'bot') return { name: m.name, alt: m.name, kind: 'user' };
+    const base = m.name.replace(/\s*bot$/i, '').trim();
+    return {
+      name: m.name,
+      alt: m.name,
+      kind: 'user',
+      fallback: Array.from(base).slice(0, 2).join('') || 'Bot',
+    };
+  });
+}
+
 export function ProjectDetailDialog(props: {
   projectId: string | null;
   onClose: () => void;
@@ -156,6 +196,8 @@ export function ProjectDetailDialog(props: {
     (t) => !['done', 'canceled'].includes(t.statusCategory) && Boolean(t.dueDate) && String(t.dueDate).slice(0, 10) < today,
   ).length;
   const ownerName = project?.ownerId ? (memberNames.get(project.ownerId) ?? project.ownerId) : '未设置';
+  const userMembers = projectMembers.filter((m) => m.kind !== 'bot');
+  const botMembers = projectMembers.filter((m) => m.kind === 'bot');
 
   const handleOpenProject = () => {
     if (!project) return;
@@ -179,7 +221,7 @@ export function ProjectDetailDialog(props: {
         {loadError ? (
           <Flex gap={8} align="center">
             <Message content={loadError} variant="error" />
-            <Button text="重试" size="small" onClick={() => setReloadNonce((n) => n + 1)} />
+            <Button text="重试" size="small" variant="text" className="btn-quiet" onClick={() => setReloadNonce((n) => n + 1)} />
           </Flex>
         ) : null}
 
@@ -206,20 +248,51 @@ export function ProjectDetailDialog(props: {
 
             <Separator style={{ margin: 0, width: '100%' }} />
 
-            <div data-testid="project-detail-members" style={{ width: '100%', display: 'grid', gap: 8 }}>
+            <div data-testid="project-detail-members" style={{ width: '100%', display: 'grid', gap: 10 }}>
               <Text strong size="small">{`项目成员（${projectMembers.length}）`}</Text>
               {projectMembers.length === 0 ? (
                 <Text size="small" type="secondary">暂无项目成员记录</Text>
               ) : (
-                <Flex direction="vertical" gap={6} align="start" style={{ width: '100%' }}>
-                  {projectMembers.map((m) => (
-                    <Flex key={m.id} gap={10} align="center" wrap>
-                      <Text size="small">{m.name}</Text>
-                      <Tag text={m.kind === 'bot' ? 'Bot' : '人员'} color={m.kind === 'bot' ? 'info' : 'default'} />
-                      <Text size="small" type="secondary">{ROLE_LABELS[m.role ?? ''] ?? m.role ?? '成员'}</Text>
-                    </Flex>
-                  ))}
-                </Flex>
+                <div className="project-member-split">
+                  {userMembers.length > 0 ? (
+                    <div data-testid="project-member-category-user" className="project-member-avatar-block">
+                      <div className="project-member-group-heading">
+                        <Tag text="人员" color="default" />
+                        <Text size="small" type="secondary">{`${userMembers.length} 人`}</Text>
+                      </div>
+                      {groupByRole(userMembers).map((roleGroup) => (
+                        <div
+                          key={roleGroup.role}
+                          data-testid={`project-member-user-role-${roleGroup.role}`}
+                          className="project-member-role-row"
+                        >
+                          <span className="project-member-role-label">{roleGroup.label}</span>
+                          <AvatarGroup
+                            items={toAvatarItems(roleGroup.list)}
+                            max={roleGroup.list.length}
+                            size="md"
+                            label={`${roleGroup.label}头像组`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {botMembers.length > 0 ? (
+                    <div data-testid="project-member-category-bot" className="project-member-avatar-block">
+                      <div className="project-member-group-heading">
+                        <Tag text="Bot" color="info" />
+                        <Text size="small" type="secondary">{`${botMembers.length} 个`}</Text>
+                      </div>
+                      <AvatarGroup
+                        items={toAvatarItems(botMembers)}
+                        max={botMembers.length}
+                        size="md"
+                        label="Bot头像组"
+                      />
+                      <Text size="small" type="secondary">{roleSummaryOf(botMembers)}</Text>
+                    </div>
+                  ) : null}
+                </div>
               )}
             </div>
 
@@ -247,7 +320,7 @@ export function ProjectDetailDialog(props: {
         ) : null}
 
         <DialogFooter>
-          <Button text="关闭" onClick={props.onClose} />
+          <Button text="关闭" size="small" variant="text" className="btn-quiet" onClick={props.onClose} />
           <Button text="进入项目工作台" variant="primary" onClick={handleOpenProject} disabled={!project} />
         </DialogFooter>
       </DialogContent>

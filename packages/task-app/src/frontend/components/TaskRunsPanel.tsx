@@ -373,13 +373,13 @@ export function TaskRunsPanel(props: {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Button text="创建排队执行" variant="primary" size="small" onClick={() => void handleCreateRun()} disabled={busy || !effectiveProfileId} />
             {profiles.length > 0 && (
-              <Button text="拉取领取下一个 Run" size="small" onClick={() => void handleClaimNextRun()} disabled={busy || !effectiveProfileId} />
+              <Button text="拉取领取下一个 Run" size="small" variant="text" className="btn-quiet" onClick={() => void handleClaimNextRun()} disabled={busy || !effectiveProfileId} />
             )}
           </div>
           {profiles.length > 0 && (
             <div style={{ display: 'grid', gap: 8 }}>
               <div>
-                <Button text="管理 Bot 执行凭证" size="small" variant="default" onClick={() => setShowTokens((v) => !v)} disabled={busy} />
+                <Button text="管理 Bot 执行凭证" size="small" variant="text" className="btn-quiet" onClick={() => setShowTokens((v) => !v)} disabled={busy} />
               </div>
               {showTokens && (
                 <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10, display: 'grid', gap: 8 }}>
@@ -421,7 +421,7 @@ export function TaskRunsPanel(props: {
                               danger
                               onConfirm={() => void handleRevokeToken(t.id)}
                             >
-                              <Button text="吊销" size="small" danger disabled={busy} />
+                              <Button text="吊销" size="small" variant="text" danger className="btn-quiet btn-quiet-danger" disabled={busy} />
                             </Popconfirm>
                           )}
                         </div>
@@ -451,6 +451,7 @@ export function TaskRunsPanel(props: {
               <div
                 key={r.id}
                 data-run-id={r.id}
+                className="row-reveal-host"
                 style={{ border: '1px solid var(--border, #e5e7eb)', borderRadius: 8, padding: 10, display: 'grid', gap: 6 }}
               >
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -469,35 +470,35 @@ export function TaskRunsPanel(props: {
                 {(r.lastMessage || r.step) && (
                   <div style={{ fontSize: 12, opacity: 0.85 }}>{r.lastMessage || r.step}</div>
                 )}
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div className="row-reveal-actions" style={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                   {r.status === 'queued' && (
                     <>
-                      <Button text="模拟执行一次" size="small" variant="primary" onClick={() => void handleSimulate(r)} disabled={busy} />
-                      <Button text="模拟交付并送审" size="small" onClick={() => void handleSimulateDeliver(r)} disabled={busy} />
+                      <Button text="模拟执行一次" size="small" variant="text" className="btn-quiet btn-quiet-strong" onClick={() => void handleSimulate(r)} disabled={busy} />
+                      <Button text="模拟交付并送审" size="small" variant="text" className="btn-quiet" onClick={() => void handleSimulateDeliver(r)} disabled={busy} />
                     </>
                   )}
                   {r.status === 'running' && (
                     <>
-                      <Button text="暂停" size="small" onClick={() => void handleControl(r, 'pause')} disabled={busy} />
-                      <Button text="取消" size="small" onClick={() => void handleControl(r, 'cancel')} disabled={busy} />
-                      <Button text="接管" size="small" onClick={() => void handleControl(r, 'takeover')} disabled={busy} />
+                      <Button text="暂停" size="small" variant="text" className="btn-quiet" onClick={() => void handleControl(r, 'pause')} disabled={busy} />
+                      <Button text="取消" size="small" variant="text" className="btn-quiet" onClick={() => void handleControl(r, 'cancel')} disabled={busy} />
+                      <Button text="接管" size="small" variant="text" className="btn-quiet" onClick={() => void handleControl(r, 'takeover')} disabled={busy} />
                     </>
                   )}
                   {r.status === 'paused' && (
                     <>
-                      <Button text="恢复" size="small" onClick={() => void handleControl(r, 'resume')} disabled={busy} />
-                      <Button text="取消" size="small" onClick={() => void handleControl(r, 'cancel')} disabled={busy} />
+                      <Button text="恢复" size="small" variant="text" className="btn-quiet" onClick={() => void handleControl(r, 'resume')} disabled={busy} />
+                      <Button text="取消" size="small" variant="text" className="btn-quiet" onClick={() => void handleControl(r, 'cancel')} disabled={busy} />
                     </>
                   )}
                   {(r.status === 'waiting_input' || r.status === 'waiting_approval') && (
-                    <Button text="恢复执行" size="small" onClick={() => void handleControl(r, 'resume')} disabled={busy} />
+                    <Button text="恢复执行" size="small" variant="text" className="btn-quiet" onClick={() => void handleControl(r, 'resume')} disabled={busy} />
                   )}
                   {ACTIVE_STATUSES.includes(r.status) && !['running', 'paused'].includes(r.status) && (
-                    <Button text="取消" size="small" onClick={() => void handleControl(r, 'cancel')} disabled={busy} />
+                    <Button text="取消" size="small" variant="text" className="btn-quiet" onClick={() => void handleControl(r, 'cancel')} disabled={busy} />
                   )}
                   {(['failed', 'lost', 'canceled'].includes(r.status) || (r.status === 'succeeded' && latestReviewStatusByRun[r.id] === 'changes_requested')) && r.attempt < r.maxAttempts && (
                     <span data-testid={`retry-run-${r.id}`}>
-                      <Button text="重试" size="small" onClick={() => void handleControl(r, 'retry')} disabled={busy} />
+                      <Button text="重试" size="small" variant="text" className="btn-quiet" onClick={() => void handleControl(r, 'retry')} disabled={busy} />
                     </span>
                   )}
                   <Button

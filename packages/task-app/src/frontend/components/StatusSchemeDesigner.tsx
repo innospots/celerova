@@ -235,6 +235,8 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                 <Button
                   text="添加状态"
                   size="small"
+                  variant="text"
+                  className="btn-quiet"
                   onClick={() => commit(appendStatus(draft, props.categories[0]?.value ?? ''))}
                 />
               </span>
@@ -371,7 +373,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
               <span className="scheme-bar-caption">起点为行，终点为列</span>
             </div>
             <span data-graph-preview-toggle>
-              <Button text="预览流转图" size="small" onClick={() => setShowGraph(true)} />
+              <Button text="预览流转图" size="small" variant="text" className="btn-quiet" onClick={() => setShowGraph(true)} />
             </span>
           </div>
 
@@ -518,7 +520,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
             </div>
           ) : null}
           <DialogFooter>
-            <Button text="关闭" variant="primary" size="middle" onClick={() => setSelectedPair(null)} />
+            <Button text="关闭" variant="text" size="small" className="btn-quiet" onClick={() => setSelectedPair(null)} />
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -574,7 +576,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
             )}
           </div>
           <DialogFooter>
-            <Button text="关闭" variant="primary" size="middle" onClick={() => setShowGraph(false)} />
+            <Button text="关闭" variant="text" size="small" className="btn-quiet" onClick={() => setShowGraph(false)} />
           </DialogFooter>
         </DialogContent>
       </Dialog>

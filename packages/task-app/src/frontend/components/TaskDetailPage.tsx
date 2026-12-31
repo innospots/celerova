@@ -563,7 +563,7 @@ export function TaskDetailPage(props: {
           <Card>
             <Empty title="无法打开任务详情" description={error} />
             <div style={{ marginTop: 12 }}>
-              <Button text="返回项目" variant="primary" onClick={() => navigate('/projects')} />
+              <Button text="返回项目" variant="text" size="small" className="btn-quiet" onClick={() => navigate('/projects')} />
             </div>
           </Card>
         )}
@@ -699,7 +699,8 @@ export function TaskDetailPage(props: {
                   key={a.target}
                   text={a.label}
                   size="small"
-                  variant={idx === 0 ? 'primary' : 'default'}
+                  variant={idx === 0 ? 'primary' : 'text'}
+                  className={idx === 0 ? undefined : 'btn-quiet'}
                   disabled={readOnly || busy}
                   onClick={() => void moveStatus(a.target)}
                 />
@@ -783,7 +784,7 @@ export function TaskDetailPage(props: {
 
           {renderSlot('detail.main.afterDescription')}
 
-          <div data-testid="task-detail-deliverables" className="td-card td-embed" style={{ ...cardStyle, display: 'grid', gap: 12 }}>
+          <div data-testid="task-detail-deliverables" className="td-card td-embed" style={{ ...cardStyle, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'grid', gap: 2 }}>
                 <Text strong>交付与审核</Text>
@@ -797,7 +798,7 @@ export function TaskDetailPage(props: {
                 />
               </div>
             </div>
-            <div className="td-embed td-embed--titled">
+            <div className="td-embed td-embed--titled" style={{ minWidth: 0 }}>
               <TaskReviewPanel taskId={task.id} fetcher={fetcher} onTaskChanged={() => void loadDetail().catch(() => undefined)} />
             </div>
           </div>
@@ -946,7 +947,7 @@ export function TaskDetailPage(props: {
           </DialogHeader>
           {modalState?.content}
           <DialogFooter>
-            <Button text="关闭" onClick={() => setModalState(null)} />
+            <Button text="关闭" size="small" variant="text" className="btn-quiet" onClick={() => setModalState(null)} />
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -958,7 +959,7 @@ export function TaskDetailPage(props: {
           </DrawerHeader>
           <div style={{ padding: '0 16px' }}>{drawerState?.content}</div>
           <DrawerFooter>
-            <Button text="关闭" onClick={() => setDrawerState(null)} />
+            <Button text="关闭" size="small" variant="text" className="btn-quiet" onClick={() => setDrawerState(null)} />
           </DrawerFooter>
         </DrawerContent>
       </Drawer>

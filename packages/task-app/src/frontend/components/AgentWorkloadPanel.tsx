@@ -190,7 +190,7 @@ export function AgentWorkloadPanel(props: {
               onChange={(v) => setFilter(String(v) as FilterKey)}
             />
           </div>
-          <Button text="刷新负载" size="small" onClick={() => void handleRefresh()} disabled={busy} />
+          <Button text="刷新负载" size="small" variant="text" className="btn-quiet" onClick={() => void handleRefresh()} disabled={busy} />
         </div>
 
         {botLoad.length > 0 && (
@@ -229,7 +229,7 @@ export function AgentWorkloadPanel(props: {
                   {r.progress !== null && r.progress !== undefined && <span style={{ fontSize: 12 }}>进度 {r.progress}%</span>}
                   {r.lastMessage && <span style={{ fontSize: 12, opacity: 0.85 }}>{r.lastMessage}</span>}
                   {ACTIVE_STATUSES.includes(r.status) && (
-                    <Button text="接管" size="small" onClick={() => void handleTakeover(r)} disabled={busy} />
+                    <Button text="接管" size="small" variant="text" className="btn-quiet" onClick={() => void handleTakeover(r)} disabled={busy} />
                   )}
                 </div>
               </div>

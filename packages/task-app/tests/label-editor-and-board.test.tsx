@@ -135,12 +135,14 @@ describe('LabelDictionaryCard 与看板标签/执行信息编辑', () => {
     const createDialog = await screen.findByTestId('label-create-dialog');
     expect(createDialog.getAttribute('data-slot')).toBe('dialog-content');
     fireEvent.change(within(createDialog).getByLabelText('新标签名称'), { target: { value: '性能优化' } });
-    const radioGroup = createDialog.querySelector('[role="radiogroup"]') as HTMLElement;
-    expect(radioGroup).toBeTruthy();
-    expect(radioGroup.className).toContain('flex-wrap');
     expect(within(createDialog).getByText('标签颜色', { selector: '.ms-label' })).toBeTruthy();
-    const blueRadio = within(createDialog).getByRole('radio', { name: '蓝色' });
-    fireEvent.click(blueRadio);
+    const colorTrigger = document.getElementById('label-new-color') as HTMLElement;
+    expect(colorTrigger.getAttribute('data-slot')).toBe('colorpicker-trigger');
+    fireEvent.click(colorTrigger);
+    const presetsBox = await screen.findByRole('group', { name: '预设颜色' });
+    fireEvent.click(within(presetsBox).getByRole('button', { name: '#2b7fff' }));
+    expect(within(createDialog).getByText('已选：蓝色')).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     fireEvent.click(within(createDialog).getByRole('button', { name: '确认新建' }));
     await screen.findByText('性能优化');
     await waitFor(() => expect(screen.queryByTestId('label-create-dialog')).toBeNull());
@@ -148,7 +150,11 @@ describe('LabelDictionaryCard 与看板标签/执行信息编辑', () => {
     expect(post?.body).toMatchObject({ name: '性能优化', colorToken: 'sky' });
 
     const newRow = document.querySelector('[data-label-row="lbl-new-2"]') as HTMLElement;
-    fireEvent.click(within(newRow).getByRole('button', { name: '归档' }));
+    const archiveBtn = within(newRow).getByRole('button', { name: '归档' });
+    expect(archiveBtn.textContent).toBe('');
+    expect(archiveBtn.querySelector('svg')).not.toBeNull();
+    expect(archiveBtn.className).toContain('label-row-action');
+    fireEvent.click(archiveBtn);
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH' && c.url.includes('lbl-new-2') && c.body?.lifecycle === 'archived')).toBe(true));
   });
 

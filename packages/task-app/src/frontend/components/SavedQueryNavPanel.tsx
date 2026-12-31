@@ -234,10 +234,10 @@ export function SavedQueryNavPanel(props: {
           <div style={{ display: 'grid', gap: 6 }}>
             <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>快速固定维度</span>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              <Button text="固定优先级" size="small" onClick={() => void pinDimension('priority')} />
-              <Button text="固定状态" size="small" onClick={() => void pinDimension('statusCategory')} />
-              <Button text="固定负责人" size="small" onClick={() => void pinDimension('assignee')} />
-              <Button text="固定标签" size="small" onClick={() => void pinDimension('labelIds')} />
+              <Button text="固定优先级" size="small" variant="text" className="btn-quiet" onClick={() => void pinDimension('priority')} />
+              <Button text="固定状态" size="small" variant="text" className="btn-quiet" onClick={() => void pinDimension('statusCategory')} />
+              <Button text="固定负责人" size="small" variant="text" className="btn-quiet" onClick={() => void pinDimension('assignee')} />
+              <Button text="固定标签" size="small" variant="text" className="btn-quiet" onClick={() => void pinDimension('labelIds')} />
             </div>
           </div>
 
@@ -247,22 +247,23 @@ export function SavedQueryNavPanel(props: {
               {entries.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>暂无固定入口，可固定上方维度或保存筛选。</div>
               ) : entries.map((entry) => (
-                <div key={entry.id} data-nav-entry={entry.id} style={{ display: 'grid', gap: 4 }}>
+                <div key={entry.id} data-nav-entry={entry.id} className="row-reveal-host" style={{ display: 'grid', gap: 4 }}>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     {entry.kind === 'savedQuery' ? (
-                      <Button text={entry.title || entry.resolvedLabel} variant="link" size="small" onClick={() => void applySavedQuery(entry.refId)} />
+                      <Button text={entry.title || entry.resolvedLabel} variant="link" size="small" className="ledger-link-btn" onClick={() => void applySavedQuery(entry.refId)} />
                     ) : entry.kind === 'dimension' ? (
-                      <Button text={entry.title || entry.resolvedLabel} variant="link" size="small" onClick={() => void onDimensionMainClick(entry)} />
+                      <Button text={entry.title || entry.resolvedLabel} variant="link" size="small" className="ledger-link-btn" onClick={() => void onDimensionMainClick(entry)} />
                     ) : (
                       <Button
                         text={entry.resolvedLabel}
                         variant="link"
                         size="small"
+                        className="ledger-link-btn"
                         onClick={() => (props.onOpenMilestone ? props.onOpenMilestone() : window.location.assign('/milestones'))}
                       />
                     )}
                     {entry.broken && <Badge text="配置失效" variant="destructive" />}
-                    <Button text="取消固定" size="small" onClick={() => void unpinEntry(entry)} />
+                    <Button text="取消固定" size="small" variant="text" className="btn-quiet row-reveal-actions" onClick={() => void unpinEntry(entry)} />
                   </div>
                   {entry.kind === 'dimension' && openDimId === entry.id && (
                     <div data-dim-values={entry.fieldId} style={{ display: 'grid', gap: 4, marginLeft: 8 }}>
@@ -271,6 +272,8 @@ export function SavedQueryNavPanel(props: {
                           <Button
                             text={`${g.label}（${g.count}）`}
                             size="small"
+                            variant="text"
+                            className="btn-quiet"
                             onClick={() => onApplySpec({ filter: dimensionGroupToFilter(entry.fieldId, g) }, `${entry.title} / ${g.label}`)}
                           />
                         </div>
@@ -288,17 +291,17 @@ export function SavedQueryNavPanel(props: {
               {savedQueries.length === 0 ? (
                 <Empty title="暂无保存的过滤标签" />
               ) : savedQueries.map((q) => (
-                <div key={q.id} data-sq-id={q.id} style={{ display: 'grid', gap: 4, borderBottom: '1px dashed var(--border)', paddingBottom: 6 }}>
+                <div key={q.id} data-sq-id={q.id} className="row-reveal-host" style={{ display: 'grid', gap: 4, borderBottom: '1px dashed var(--border)', paddingBottom: 6 }}>
                   <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <Button text={q.name} variant="link" size="small" onClick={() => void applySavedQuery(q.id)} />
+                    <Button text={q.name} variant="link" size="small" className="ledger-link-btn" onClick={() => void applySavedQuery(q.id)} />
                     <Badge text={q.share === 'team' ? '团队' : '个人'} variant="outline" />
                     {q.health && !q.health.valid && <Badge text="配置失效" variant="destructive" />}
                   </div>
                   {q.health && !q.health.valid && q.health.issues.length > 0 && (
                     <div style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{q.health.issues.join('；')}</div>
                   )}
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    <Button text="固定" size="small" onClick={() => void pinSavedQuery(q.id)} />
+                  <div className="row-reveal-actions" style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <Button text="固定" size="small" variant="text" className="btn-quiet" onClick={() => void pinSavedQuery(q.id)} />
                     {q.canEdit && (
                       <Popconfirm
                         title={`确认删除过滤标签「${q.name}」？`}
@@ -308,7 +311,7 @@ export function SavedQueryNavPanel(props: {
                         danger
                         onConfirm={() => void deleteQuery(q)}
                       >
-                        <Button text="删除" size="small" danger />
+                        <Button text="删除" size="small" variant="text" danger className="btn-quiet btn-quiet-danger" />
                       </Popconfirm>
                     )}
                   </div>

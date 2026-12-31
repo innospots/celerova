@@ -62,7 +62,7 @@ function findRow(container: HTMLElement, text: string): HTMLElement {
   return row as HTMLElement;
 }
 
-function makeWorkspaceFetcher() {
+function makeWorkspaceFetcher(extraActiveTasks = 0) {
   const projects = [
     { id: 'proj-default', name: '默认工作区项目' },
     { id: 'proj-alpha', name: 'Alpha 发布' },
@@ -79,6 +79,18 @@ function makeWorkspaceFetcher() {
     { id: 't-a3', title: '文档整理', projectId: 'proj-alpha', statusId: 'blocked', statusCategory: 'blocked', priority: 'normal', assigneeId: null, version: 1 },
     { id: 't-b1', title: 'Beta 渠道调研', projectId: 'proj-beta', statusId: 'todo', statusCategory: 'todo', priority: 'low', assigneeId: 'u-1', version: 1 },
   ];
+  for (let i = 1; i <= extraActiveTasks; i++) {
+    tasks.push({
+      id: `t-p${i}`,
+      title: `分页补充任务 ${String(i).padStart(2, '0')}`,
+      projectId: 'proj-default',
+      statusId: 'active',
+      statusCategory: 'active',
+      priority: 'normal',
+      assigneeId: 'u-1',
+      version: 1,
+    });
+  }
   let seq = 100;
   const calls: Array<{ url: string; method: string; body?: Record<string, unknown> }> = [];
 
@@ -350,9 +362,34 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
       expect(titles.some((t) => t.includes('测试报告'))).toBe(false);
     });
 
+    fireEvent.click(within(overview).getByTestId('metric-blocked'));
+    expect(screen.getByTestId('metric-blocked').classList.contains('is-active')).toBe(true);
+    expect(screen.getByTestId('metric-today').classList.contains('is-active')).toBe(false);
+    await waitFor(() => {
+      const titles = visibleTaskTitles(container);
+      expect(titles.some((t) => t.includes('文档整理'))).toBe(true);
+      expect(titles.some((t) => t.includes('测试报告'))).toBe(false);
+      expect(titles.some((t) => t.includes('版本发布'))).toBe(false);
+      expect(titles.some((t) => t.includes('Beta 渠道调研'))).toBe(false);
+    });
+    fireEvent.click(within(overview).getByTestId('metric-today'));
+    await waitFor(() => expect(container.querySelectorAll('tbody tr[data-row]')).toHaveLength(4));
+
     expect(screen.getByTestId('workspace-project-list').classList.contains('ws-project-grid')).toBe(true);
     expect(container.querySelector('.ws-task-toolbar')).toBeNull();
     expect(screen.queryByLabelText('今日工作任务面板')).toBeNull();
+
+    const initialProjectList = screen.getByTestId('workspace-project-list');
+    expect(initialProjectList.querySelectorAll('.pulse-card')).toHaveLength(3);
+    await chooseOption(screen.getByLabelText('项目范围'), 'Alpha 发布');
+    await waitFor(() => {
+      const cards = screen.getByTestId('workspace-project-list').querySelectorAll('.pulse-card');
+      expect(cards).toHaveLength(1);
+      expect(within(screen.getByTestId('workspace-project-list')).getByRole('button', { name: 'Alpha 发布' })).toBeTruthy();
+      expect(within(screen.getByTestId('workspace-project-list')).queryByRole('button', { name: '默认工作区项目' })).toBeNull();
+    });
+    await chooseOption(screen.getByLabelText('项目范围'), '全部工作空间');
+    await waitFor(() => expect(screen.getByTestId('workspace-project-list').querySelectorAll('.pulse-card')).toHaveLength(3));
 
     const leftCol = container.querySelector('.ws-left-col') as HTMLElement;
     const chatPanel = screen.getByTestId('workspace-ai-chat');
@@ -380,6 +417,50 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     });
     await waitFor(() => expect(screen.queryByTestId('workspace-create-dialog')).toBeNull());
     expect(container.querySelector('[data-testid="workspace-workbench"] > [role="status"]')).toBeNull();
+  });
+
+  it('任务列表分页展示且默认每页 20 条，支持页码与上一页/下一页切换', async () => {
+    const mock = makeWorkspaceFetcher(41);
+    const { container } = render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    await waitFor(() => expect(container.querySelectorAll('tbody tr[data-row]').length).toBe(20));
+
+    const pageSizeSelect = screen.getByLabelText('每页行数') as HTMLSelectElement;
+    expect(pageSizeSelect.value).toBe('20');
+    const firstPageIds = tableRowIds(container);
+    expect(firstPageIds).toHaveLength(20);
+
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+    await waitFor(() => expect(tableRowIds(container)).not.toEqual(firstPageIds));
+    expect(tableRowIds(container)).toHaveLength(20);
+    expect(container.querySelector('.pactor-agent-table__pager [aria-current="page"]')?.textContent).toBe('2');
+
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }));
+    await waitFor(() => expect(tableRowIds(container)).toHaveLength(5));
+    expect(container.querySelector('.pactor-agent-table__pager [aria-current="page"]')?.textContent).toBe('3');
+    expect((screen.getByRole('button', { name: '下一页' }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: '上一页' }));
+    await waitFor(() => expect(tableRowIds(container)).toHaveLength(20));
+
+    fireEvent.click(container.querySelector('.pactor-agent-table__pager button[aria-label*="1"]') as HTMLElement);
+    await waitFor(() => expect(tableRowIds(container)).toEqual(firstPageIds));
+  });
+
+  it('概览与项目列表布局分离：概览为通栏横向条，不随项目数量拉伸', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const css = readFileSync(resolve(process.cwd(), 'packages/task-app/src/frontend/components/task-app.css'), 'utf8');
+    const bandRule = css.match(/\.ws-overview-band\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(bandRule).toContain('grid-template-columns: minmax(0, 1fr)');
+    expect(bandRule).toContain('align-items: start');
+    const summaryRule = css.match(/\.ws-summary-card\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(summaryRule).toContain('flex-direction: row');
+
+    render(<WorkspaceWorkbench fetcher={makeWorkspaceFetcher().fetcher} currentUserId="u-1" />);
+    const overview = await screen.findByTestId('workspace-overview-stats');
+    const projectList = screen.getByTestId('workspace-project-list');
+    expect(overview.parentElement).toBe(projectList.parentElement);
+    expect(overview.parentElement?.classList.contains('ws-overview-band')).toBe(true);
   });
 
   it('项目进度摘要中所有项目名可点击查看项目详情', async () => {

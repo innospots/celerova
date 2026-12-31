@@ -172,13 +172,13 @@ export function TaskRelationsPanel(props: {
           <div style={{ display: 'grid', gap: 6 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 14 }}>
               <strong>父任务：</strong><span>{parentLabel}</span>
-              {taskInfo?.parentId && <Button text="清除父任务" size="small" onClick={() => void handleSetParent(null)} />}
+              {taskInfo?.parentId && <Button text="清除父任务" size="small" variant="text" className="btn-quiet btn-quiet-danger" onClick={() => void handleSetParent(null)} />}
             </div>
             <Input ariaLabel="搜索父任务" value={parentSearch} placeholder="按标题或编号搜索父任务" onChange={setParentSearch} />
             <div data-testid="parent-candidates" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {parentCandidates.map((c) => (
                 <div key={c.id} data-candidate-parent={c.id}>
-                  <Button text={`设为父：${c.code ?? c.id} ${c.title}`} size="small" onClick={() => void handleSetParent(c.id)} />
+                  <Button text={`设为父：${c.code ?? c.id} ${c.title}`} size="small" variant="text" className="btn-quiet" onClick={() => void handleSetParent(c.id)} />
                 </div>
               ))}
             </div>
@@ -210,7 +210,7 @@ export function TaskRelationsPanel(props: {
               {dependencies.length === 0 ? (
                 <span style={{ color: 'var(--muted-foreground)' }}>无前置依赖</span>
               ) : dependencies.map((d) => (
-                <div key={d.relationId} data-relation-id={d.relationId} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div key={d.relationId} data-relation-id={d.relationId} className="row-reveal-host" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <span>{d.title}</span>
                   <Badge text={STATUS_LABELS[d.statusCategory] ?? d.statusCategory} variant="outline" />
                   <Popconfirm
@@ -221,7 +221,7 @@ export function TaskRelationsPanel(props: {
                     danger
                     onConfirm={() => void handleRemoveRelation(d)}
                   >
-                    <Button text="移除关系" size="small" />
+                    <Button text="移除关系" size="small" variant="text" className="btn-quiet btn-quiet-danger row-reveal-actions" />
                   </Popconfirm>
                 </div>
               ))}
@@ -258,7 +258,7 @@ export function TaskRelationsPanel(props: {
             <div data-testid="relation-candidates" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {addCandidates.map((c) => (
                 <div key={c.id} data-add-relation-candidate={c.id}>
-                  <Button text={`添加 ${c.title}`} size="small" onClick={() => void handleAddRelation(c.id)} />
+                  <Button text={`添加 ${c.title}`} size="small" variant="text" className="btn-quiet" onClick={() => void handleAddRelation(c.id)} />
                 </div>
               ))}
             </div>

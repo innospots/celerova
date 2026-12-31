@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "sync:pro-tgz": "node scripts/sync-pro-tgz.mjs",
-    "sync:local-aliases": "node scripts/sync-local-tsconfig-paths.mjs"
+    "sync:local-aliases": "node scripts/sync-local-tsconfig-paths.mjs",
+    "seed:demo": "node scripts/seed-demo-data.mjs"
   },
   "dependencies": {
     "@celerova/task-core": "workspace:*",

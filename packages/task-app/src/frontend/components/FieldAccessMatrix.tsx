@@ -307,7 +307,7 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
             </div>
           ) : null}
           <DialogFooter>
-            <Button text="关闭" variant="primary" size="middle" onClick={() => setSelectedCell(null)} />
+            <Button text="关闭" variant="text" size="small" className="btn-quiet" onClick={() => setSelectedCell(null)} />
           </DialogFooter>
         </DialogContent>
       </Dialog>

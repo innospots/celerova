@@ -89,7 +89,7 @@ export function MembersView(props: { fetcher?: FieldsFetcher; onNavigate?: (to: 
         <h1 className="ledger-page-title">成员</h1>
         <div style={{ display: 'flex', gap: 8 }}>
           <Button text="刷新" size="small" variant="text" onClick={() => void load()} disabled={loading} />
-          <Button text="打开设置" size="small" variant="primary" onClick={goSettings} />
+          <Button text="打开设置" size="small" variant="text" className="btn-quiet" onClick={goSettings} />
         </div>
       </header>
 

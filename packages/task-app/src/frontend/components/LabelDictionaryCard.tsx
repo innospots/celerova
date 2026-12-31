@@ -1,22 +1,19 @@
 'use client';
 
-import { Badge, Button, Card, HoverCard, Input, Message, RadioGroup, Tag } from '@pactor-app/ui/components';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
+import { Badge, Button, Card, ColorPicker, HoverCard, Icon, Input, Message, Tag } from '@pactor-app/ui/components';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, IconButton } from '@pactor-app/ui/ui';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
-import { LABEL_DOT_COLORS } from './label-colors';
+import {
+  LABEL_COLOR_PRESETS,
+  LABEL_DOT_COLORS,
+  LABEL_TOKEN_NAMES,
+  labelColorTokenToHex,
+  labelHexToColorToken,
+} from './label-colors';
 
 const defaultFetcher: FieldsFetcher = (url, init) => fetch(url, init);
-
-const COLOR_OPTIONS = [
-  { label: '灰色', value: 'gray' },
-  { label: '蓝色', value: 'sky' },
-  { label: '红色', value: 'rose' },
-  { label: '绿色', value: 'green' },
-  { label: '琥珀', value: 'amber' },
-  { label: '紫色', value: 'violet' },
-];
 
 interface LabelItem {
   id: string;
@@ -102,7 +99,7 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
         title="标签字典"
         description="标签是任务的多值分类字段，可被筛选与分组，不授予额外权限；归档标签保留历史关联。"
         extra={
-          <Button text="新建标签" variant="primary" onClick={() => { setError(''); setCreateOpen(true); }} />
+          <Button text="新建标签" variant="primary" size="small" onClick={() => { setError(''); setCreateOpen(true); }} />
         }
       >
         <div style={{ display: 'grid', gap: 14, marginTop: 8 }}>
@@ -142,7 +139,15 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
                       {item.taskCount !== undefined && <span className="label-count-text">{item.taskCount} 个任务</span>}
                     </span>
                   </HoverCard>
-                  <Button text={item.lifecycle === 'archived' ? '恢复' : '归档'} size="small" onClick={() => void toggleArchive(item)} />
+                  <IconButton
+                    className={`label-row-action${item.lifecycle === 'archived' ? ' label-row-restore' : ' label-row-archive'}`}
+                    variant="ghost"
+                    size="icon-sm"
+                    label={item.lifecycle === 'archived' ? '恢复' : '归档'}
+                    tooltip={item.lifecycle === 'archived' ? '恢复标签' : '归档标签'}
+                    icon={<Icon name={item.lifecycle === 'archived' ? 'rotate-ccw' : 'trash'} size={14} />}
+                    onClick={() => void toggleArchive(item)}
+                  />
                 </div>
               ))}
             </div>
@@ -169,19 +174,23 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
               />
             </div>
             <div className="ms-field">
-              <span className="ms-label">标签颜色</span>
-              <RadioGroup
-                aria-label="标签颜色"
-                direction="horizontal"
-                options={COLOR_OPTIONS}
-                value={colorToken}
-                onChange={(v) => setColorToken(String(v))}
+              <label className="ms-label" htmlFor="label-new-color">标签颜色</label>
+              <ColorPicker
+                id="label-new-color"
+                className="label-color-picker"
+                value={labelColorTokenToHex(colorToken)}
+                presets={LABEL_COLOR_PRESETS}
+                onChange={(hex) => setColorToken(labelHexToColorToken(hex))}
               />
+              <span className="label-color-selected-note">
+                <span className="label-dot" style={{ background: LABEL_DOT_COLORS[colorToken] ?? 'var(--muted-foreground)' }} aria-hidden="true" />
+                <span>已选：{LABEL_TOKEN_NAMES[colorToken] ?? '灰色'}</span>
+              </span>
             </div>
             {error ? <Message content={error} variant="error" /> : null}
           </div>
           <DialogFooter>
-            <Button text="取消" size="middle" onClick={() => setCreateOpen(false)} />
+            <Button text="取消" size="small" variant="text" className="btn-quiet" onClick={() => setCreateOpen(false)} />
             <Button
               text="确认新建"
               size="middle"

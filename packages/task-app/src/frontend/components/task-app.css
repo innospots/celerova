@@ -477,6 +477,53 @@
   border-radius: 999px;
 }
 
+.project-member-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.project-member-avatar-block {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.project-member-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.project-member-avatar-block [data-slot="avatar-group"] {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 10px;
+  height: auto;
+  min-height: 36px;
+}
+
+.project-member-role-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.project-member-role-label {
+  width: 38px;
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 36px;
+  color: var(--muted-foreground);
+}
+
 .pulse-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 280px));
@@ -720,25 +767,27 @@
 
 .ws-overview-band {
   display: grid;
-  grid-template-columns: 350px minmax(0, 1fr);
-  gap: 14px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
   min-width: 0;
 }
 
 .ws-summary-card {
-  padding: 10px 12px;
+  padding: 10px 14px;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
   min-width: 0;
 }
 
 .ws-summary-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  flex: 0 0 auto;
 }
 
 .ws-summary-title {
@@ -750,7 +799,9 @@
 .ws-metric-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
+  flex: 1 1 360px;
+  min-width: 0;
 }
 
 .ws-metric-tile {
@@ -804,7 +855,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: auto;
+  flex: 1 1 230px;
+  max-width: 340px;
   min-width: 0;
 }
 
@@ -820,9 +872,53 @@
 }
 
 .ws-project-grid {
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 12px;
-  align-content: stretch;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  align-content: start;
+  align-items: stretch;
+}
+
+.ws-project-grid > .pulse-card {
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.ws-project-grid > .pulse-card .pulse-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.ws-project-grid .pulse-card-title-group {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.ws-project-grid .pulse-card-title-row {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ws-project-grid .pulse-card-title-row > * {
+  flex-shrink: 0;
+}
+
+.ws-project-grid .pulse-card-title-row .pulse-title-link[data-slot="button"] {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pulse-card-head {
@@ -894,14 +990,9 @@
   max-width: 320px;
 }
 
-@media (max-width: 1240px) {
-  .ws-overview-band {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .ws-project-grid {
-    align-content: start;
+@media (max-width: 1080px) {
+  .ws-summary-progress {
+    max-width: none;
   }
 }
 
@@ -936,6 +1027,11 @@
 @media (max-width: 480px) {
   .ws-metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-basis: 100%;
+  }
+
+  .ws-summary-progress {
+    flex-basis: 100%;
   }
 }
 
@@ -1941,6 +2037,37 @@
   background: color-mix(in srgb, var(--muted-foreground) 5%, var(--card));
 }
 
+.label-chip-row .label-row-action {
+  flex: none;
+  opacity: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.label-chip-row:hover .label-row-action,
+.label-chip-row:focus-within .label-row-action,
+.label-chip-row .label-row-action:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.label-chip-row .label-row-archive:hover {
+  color: var(--destructive);
+}
+
+.label-color-picker [data-slot="colorpicker-trigger"] {
+  border-radius: 8px;
+}
+
+.label-color-selected-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
 .label-dot {
   width: 10px;
   height: 10px;
@@ -2826,6 +2953,18 @@
     0 1px 2px color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 
+.ledger-swimlane .pactor-agent-kanban__cell-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.ledger-swimlane .pactor-agent-kanban__cell-empty::after {
+  content: '暂无任务';
+}
+
 .pactor-agent-kanban {
   --pactor-agent-kanban-tone-gray: var(--muted-foreground);
   --pactor-agent-kanban-tone-teal: var(--muted-foreground);
@@ -2835,4 +2974,69 @@
   --pactor-agent-kanban-tone-rose: var(--tone-rose);
   --pactor-agent-kanban-tone-amber: var(--tone-amber);
   --pactor-agent-kanban-tone-green: var(--success);
+}
+
+/* Quiet row actions & lightweight buttons */
+.btn-quiet[data-slot="button"] {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  text-decoration: none;
+}
+
+.btn-quiet[data-slot="button"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--muted-foreground) 10%, transparent);
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.btn-quiet-danger[data-slot="button"] {
+  color: var(--muted-foreground);
+}
+
+.btn-quiet-danger[data-slot="button"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
+  color: var(--destructive);
+}
+
+.btn-quiet-strong[data-slot="button"] {
+  color: var(--foreground);
+}
+
+.row-reveal-actions {
+  transition: opacity 0.15s ease;
+}
+
+@media (hover: hover) {
+  .row-reveal-host:not(:hover):not(:focus-within) .row-reveal-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.ledger-table-soft .pactor-agent-table__row-action:not(.pactor-agent-table__row-action--save) {
+  opacity: 0;
+}
+
+.ledger-table-soft .pactor-agent-table tbody tr:hover .pactor-agent-table__row-action,
+.ledger-table-soft .pactor-agent-table__row-action:focus-visible {
+  opacity: 1;
+}
+
+.ledger-table-soft .pactor-agent-table__add {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+}
+
+.ledger-table-soft .pactor-agent-table__add:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--muted-foreground) 10%, transparent);
+  color: var(--foreground);
 }

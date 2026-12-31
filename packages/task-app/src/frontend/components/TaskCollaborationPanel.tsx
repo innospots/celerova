@@ -245,6 +245,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
     <div
       key={c.id}
       data-comment-id={c.id}
+      className="row-reveal-host"
       style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10, background: 'var(--background)', display: 'grid', gap: 6 }}
     >
       <>
@@ -258,15 +259,17 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
             ))}
           </div>
           <Markdown content={c.body} />
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="row-reveal-actions" style={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             {!isReply && (
-              <Button text="回复" size="small" onClick={() => { setReplyForId(replyForId === c.id ? null : c.id); setReplyDraft(''); }} />
+              <Button text="回复" size="small" variant="text" className="btn-quiet" onClick={() => { setReplyForId(replyForId === c.id ? null : c.id); setReplyDraft(''); }} />
             )}
             {c.kind !== 'bot' && (
               <>
                 <Button
                   text="编辑"
                   size="small"
+                  variant="text"
+                  className="btn-quiet"
                   onClick={() => {
                     if (editingId === c.id) { setEditingId(null); return; }
                     setEditingId(c.id);
@@ -281,9 +284,9 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
                   danger
                   onConfirm={() => void handleDelete(c)}
                 >
-                  <Button text="删除" size="small" danger />
+                  <Button text="删除" size="small" variant="text" danger className="btn-quiet btn-quiet-danger" />
                 </Popconfirm>
-                <Button text="历史" size="small" onClick={() => void toggleHistory(c)} />
+                <Button text="历史" size="small" variant="text" className="btn-quiet" onClick={() => void toggleHistory(c)} />
               </>
             )}
           </div>
@@ -305,6 +308,8 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
                 <Button
                   text="取消"
                   size="small"
+                  variant="text"
+                  className="btn-quiet"
                   onClick={() => {
                     setReplyForId(null);
                     setReplyDraft('');
@@ -346,7 +351,8 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
           <span data-testid="watch-toggle">
             <Button
               text={watching ? '已关注（取消关注）' : '关注任务'}
-              variant={watching ? 'default' : 'primary'}
+              variant="text"
+              className={watching ? 'btn-quiet btn-quiet-strong' : 'btn-quiet'}
               size="small"
               onClick={() => void toggleWatch()}
             />

@@ -268,7 +268,7 @@ export function NotificationCenterView(props?: {
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
           {notifications.map((n) => (
-            <div key={n.id} data-notification-id={n.id}>
+            <div key={n.id} data-notification-id={n.id} className="row-reveal-host">
               <Card
                 title={n.title}
                 extra={
@@ -285,9 +285,12 @@ export function NotificationCenterView(props?: {
                     <span>最近更新：{formatTime(n.lastEventAt)}</span>
                     {n.snoozedUntil && <span>稍后处理至：{formatTime(n.snoozedUntil)}</span>}
                   </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="row-reveal-actions" style={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
                     <Button
                       text={n.read ? '标为未读' : '标为已读'}
+                      variant="text"
+                      size="small"
+                      className="btn-quiet"
                       onClick={() => void runAndReload(async () => {
                         await readBody(await fetcher(`/api/v1/notifications/${encodeURIComponent(n.id)}`, {
                           method: 'PATCH',
@@ -296,23 +299,24 @@ export function NotificationCenterView(props?: {
                         }));
                       })}
                     />
-                    <Button text="1小时后" onClick={() => void runAndReload(async () => {
+                    <span style={{ fontSize: 12, color: 'var(--muted-foreground)', marginLeft: 4 }}>稍后处理：</span>
+                    <Button text="1小时后" variant="text" size="small" className="btn-quiet" onClick={() => void runAndReload(async () => {
                       await readBody(await fetcher(`/api/v1/notifications/${encodeURIComponent(n.id)}`, {
                         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'snooze', snoozePreset: '1h' }),
                       }));
                     }, '已稍后处理 1 小时')} />
-                    <Button text="明天" onClick={() => void runAndReload(async () => {
+                    <Button text="明天" variant="text" size="small" className="btn-quiet" onClick={() => void runAndReload(async () => {
                       await readBody(await fetcher(`/api/v1/notifications/${encodeURIComponent(n.id)}`, {
                         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'snooze', snoozePreset: 'tomorrow' }),
                       }));
                     }, '已稍后处理到明天')} />
-                    <Button text="下周" onClick={() => void runAndReload(async () => {
+                    <Button text="下周" variant="text" size="small" className="btn-quiet" onClick={() => void runAndReload(async () => {
                       await readBody(await fetcher(`/api/v1/notifications/${encodeURIComponent(n.id)}`, {
                         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'snooze', snoozePreset: 'nextWeek' }),
                       }));
                     }, '已稍后处理到下周')} />
                     {n.taskId && (
-                      <Button text="打开任务" variant="primary" onClick={() => handleOpen(n)} />
+                      <Button text="打开任务" variant="text" size="small" className="btn-quiet btn-quiet-strong" onClick={() => handleOpen(n)} />
                     )}
                   </div>
                 </div>

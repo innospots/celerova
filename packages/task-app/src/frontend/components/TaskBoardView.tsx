@@ -647,7 +647,8 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                 key={item.key}
                 text={item.label}
                 size="small"
-                variant={viewMode === 'board' && savedQuery === item.key ? 'primary' : 'default'}
+                variant={viewMode === 'board' && savedQuery === item.key ? 'primary' : 'text'}
+                className={viewMode === 'board' && savedQuery === item.key ? undefined : 'btn-quiet'}
                 onClick={() => { setViewMode('board'); setSavedQuery(item.key); setAppliedSavedSpec(null); }}
               />
             ))}
@@ -655,7 +656,8 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
               <Button
                 text="Agent 正在执行"
                 size="small"
-                variant={viewMode === 'agent' ? 'primary' : 'default'}
+                variant={viewMode === 'agent' ? 'primary' : 'text'}
+                className={viewMode === 'agent' ? undefined : 'btn-quiet'}
                 onClick={() => setViewMode('agent')}
               />
             </span>
@@ -672,7 +674,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                 onChange={(v) => setSelectedLabelValue(String(v))}
               />
             </div>
-            <Button text={showLabelSummary ? '收起标签汇总' : '按标签汇总'} size="small" onClick={() => void toggleLabelSummary()} />
+            <Button text={showLabelSummary ? '收起标签汇总' : '按标签汇总'} size="small" variant="text" className="btn-quiet" onClick={() => void toggleLabelSummary()} />
           </div>
         </section>
 
@@ -685,7 +687,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
             <span style={{ fontSize: 14 }}>按标签分组（点击组名筛选任务；多标签任务会出现在多个组）：</span>
             {labelGroups.map((g) => (
               <div key={g.key} data-label-group={g.key}>
-                <Button text={`${g.label}（${g.count}）`} onClick={() => { setSelectedLabelValue(g.key); setShowLabelSummary(false); }} />
+                <Button text={`${g.label}（${g.count}）`} variant="text" size="small" className="btn-quiet" onClick={() => { setSelectedLabelValue(g.key); setShowLabelSummary(false); }} />
               </div>
             ))}
           </div>
@@ -694,7 +696,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
         {appliedSavedSpec && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
             <span>已应用过滤标签：{appliedSavedLabel}</span>
-            <Button text="清除过滤标签" size="small" onClick={() => setAppliedSavedSpec(null)} />
+            <Button text="清除过滤标签" size="small" variant="text" className="btn-quiet" onClick={() => setAppliedSavedSpec(null)} />
           </div>
         )}
 
@@ -748,7 +750,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
             {selected && (
               <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'grid', gap: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <Button text="关闭详情" onClick={() => setSelectedId(null)} />
+                  <Button text="关闭详情" size="small" variant="text" className="btn-quiet" onClick={() => setSelectedId(null)} />
                 </div>
                 <TaskDetailShell
                   title={selected.title}
@@ -863,7 +865,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Input ariaLabel="详情新标签名称" value={newLabelName} placeholder="新建标签名称…" onChange={setNewLabelName} />
-                    <Button text="新建并添加标签" onClick={() => void handleQuickCreateLabel()} />
+                    <Button text="新建并添加标签" size="small" variant="text" className="btn-quiet" onClick={() => void handleQuickCreateLabel()} />
                   </div>
                 </div>
 
