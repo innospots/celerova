@@ -10,32 +10,33 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "sync:pro-tgz": "node scripts/sync-pro-tgz.mjs",
-    "sync:local-aliases": "node scripts/sync-local-tsconfig-paths.mjs",
-    "seed:demo": "node scripts/seed-demo-data.mjs"
+    "seed:demo": "node scripts/seed-demo-data.mjs",
+    "seed:init": "node scripts/init-demo-data.mjs",
+    "postinstall": "node scripts/init-demo-data.mjs --postinstall"
   },
   "dependencies": {
     "@celerova/task-core": "workspace:*",
-    "@pactor-app/blocks": "link:../pactor/packages/blocks",
-    "@pactor-app/core": "link:../pactor/packages/core",
-    "@pactor-app/expression": "link:../pactor/packages/expression",
-    "@pactor-app/runtime": "link:../pactor/packages/runtime",
-    "@pactor-app/schema": "link:../pactor/packages/schema",
-    "@pactor-app/ui": "link:../pactor/packages/ui",
-    "@pactor-pro/blocks": "link:../pactor-pro/packages/blocks",
-    "@pactor-pro/components": "link:../pactor-pro/packages/components",
-    "@pactor-pro/i18n": "link:../pactor-pro/packages/i18n",
-    "@pactor-pro/license": "link:../pactor-pro/packages/license",
+    "@pactor-app/blocks": "1.82.0",
+    "@pactor-app/core": "1.82.0",
+    "@pactor-app/expression": "1.82.0",
+    "@pactor-app/runtime": "1.82.0",
+    "@pactor-app/schema": "1.82.0",
+    "@pactor-app/ui": "1.82.0",
+    "@pactor-pro/blocks": "0.3.0",
+    "@pactor-pro/components": "0.3.0",
+    "@pactor-pro/i18n": "0.3.0",
+    "@pactor-pro/license": "0.3.0",
     "better-sqlite3": "^11.8.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@pactor-app/chat": "link:../pactor/packages/chat",
-    "@pactor-app/file-viewer": "link:../pactor/packages/file-viewer"
+    "@pactor-app/chat": "1.82.0",
+    "@pactor-app/file-viewer": "1.82.0"
   },
   "devDependencies": {
-    "@pactor-app/cli": "link:../pactor/packages/cli",
-    "@pactor-app/module-pack": "link:../pactor/packages/module-pack",
-    "@pactor-app/shell": "link:../pactor/packages/shell",
+    "@pactor-app/cli": "1.82.0",
+    "@pactor-app/module-pack": "1.82.0",
+    "@pactor-app/shell": "1.82.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
@@ -51,13 +52,5 @@
     "typescript": "^5",
     "vitest": "^3.2.4"
   },
-  "packageManager": "pnpm@10.27.0",
-  "pnpm": {
-    "overrides": {
-      "@pactor-pro/blocks": "link:../pactor-pro/packages/blocks",
-      "@pactor-pro/components": "link:../pactor-pro/packages/components",
-      "@pactor-pro/i18n": "link:../pactor-pro/packages/i18n",
-      "@pactor-pro/license": "link:../pactor-pro/packages/license"
-    }
-  }
+  "packageManager": "pnpm@10.27.0"
 }

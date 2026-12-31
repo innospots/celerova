@@ -87,21 +87,35 @@ export function buildLocalPackageAliasPairs({ celerovaRoot, pactorRoot, proRoot 
   const resolvedProRoot = resolve(celerovaRoot, proRoot ?? '../pactor-pro');
   const packageDirs = [];
 
-  const pactorPackagesDir = join(resolvedPactorRoot, 'packages');
-  if (existsSync(pactorPackagesDir)) {
-    for (const entry of readdirSync(pactorPackagesDir)) {
-      const dir = join(pactorPackagesDir, entry);
+  if (process.env.PACTOR_LOCAL_SOURCE === '1') {
+    const pactorPackagesDir = join(resolvedPactorRoot, 'packages');
+    if (existsSync(pactorPackagesDir)) {
+      for (const entry of readdirSync(pactorPackagesDir)) {
+        const dir = join(pactorPackagesDir, entry);
+        if (existsSync(join(dir, 'package.json'))) packageDirs.push(dir);
+      }
+    }
+    for (const name of ['components', 'blocks', 'i18n', 'license']) {
+      const dir = join(resolvedProRoot, 'packages', name);
       if (existsSync(join(dir, 'package.json'))) packageDirs.push(dir);
     }
-  }
-  for (const name of ['components', 'blocks', 'i18n', 'license']) {
-    const dir = join(resolvedProRoot, 'packages', name);
-    if (existsSync(join(dir, 'package.json'))) packageDirs.push(dir);
   }
 
   const builtPackageDirs = packageDirs.filter(dir => existsSync(join(dir, 'dist')));
   const allPairs = new Map();
   const depContexts = [createRequire(join(celerovaRoot, 'package.json'))];
+  if (packageDirs.length === 0) {
+    for (const anchor of ['@pactor-app/ui', '@pactor-pro/components', '@pactor-app/chat']) {
+      try {
+        const rootRequire = createRequire(join(celerovaRoot, 'package.json'));
+        const entryFile = rootRequire.resolve(anchor);
+        const pkgDir = findPackageRootFrom(entryFile, anchor);
+        if (pkgDir) depContexts.push(createRequire(join(pkgDir, 'package.json')));
+      } catch {
+        // fall back to root resolution context when package is not installed yet
+      }
+    }
+  }
 
   for (const dir of builtPackageDirs) {
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
