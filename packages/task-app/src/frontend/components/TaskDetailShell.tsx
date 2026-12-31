@@ -1,5 +1,8 @@
 import { MetaFieldInput, SlotOutlet, type SlotComponentRegistryLike } from '@pactor-app/blocks';
-import { Badge, Button, Tag } from '@pactor-app/ui/components';
+import {
+  Badge,
+  Button,
+} from '@pactor-app/ui/components';
 import type { ReactNode } from 'react';
 
 import {
@@ -52,7 +55,7 @@ export function TaskDetailShell(props: TaskDetailShellProps): ReactNode {
         <div className="task-app-detail__status-grid">
           {props.statusLabel !== undefined && (
             <div data-detail-biz-status="true">
-              <Tag text={`状态：${props.statusLabel}`} color="default" />
+              <Badge text={`状态：${props.statusLabel}`} tone="neutral"  />
             </div>
           )}
           {props.runStatusLabel !== undefined && (
@@ -62,7 +65,7 @@ export function TaskDetailShell(props: TaskDetailShellProps): ReactNode {
           )}
           {props.reviewNotice !== undefined && (
             <div data-detail-review-notice="true">
-              <Tag text={props.reviewNotice} color="info" />
+              <Badge text={props.reviewNotice} tone="info"  />
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, ColorPicker, HoverCard, Icon, Input, Message, Tag } from '@pactor-app/ui/components';
+import { Badge, Button, Card, ColorPicker, HoverCard, Icon, Input, Message } from '@pactor-app/ui/components';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, IconButton } from '@pactor-app/ui/ui';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -99,7 +99,7 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
         title="标签字典"
         description="标签是任务的多值分类字段，可被筛选与分组，不授予额外权限；归档标签保留历史关联。"
         extra={
-          <Button text="新建标签" variant="primary" size="small" onClick={() => { setError(''); setCreateOpen(true); }} />
+          <Button text="新建标签" icon="plus" variant="primary" size="small" onClick={() => { setError(''); setCreateOpen(true); }} />
         }
       >
         <div style={{ display: 'grid', gap: 14, marginTop: 8 }}>
@@ -125,7 +125,7 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
                             <span className="label-dot" style={{ background: LABEL_DOT_COLORS[item.colorToken] ?? 'var(--muted-foreground)' }} aria-hidden="true" />
                             <strong className="hc-title">{item.name}</strong>
                           </span>
-                          <Tag text={item.lifecycle === 'archived' ? '已归档' : '启用中'} color={item.lifecycle === 'archived' ? 'default' : 'success'} />
+                          <Badge text={item.lifecycle === 'archived' ? '已归档' : '启用中'} tone={item.lifecycle === 'archived' ? 'neutral' : 'success'}  />
                         </div>
                         <div className="hc-meta">{item.taskCount !== undefined ? `关联任务：${item.taskCount} 个` : '关联任务数未统计'}</div>
                         <p className="hc-desc">标签仅用于任务分类与筛选，不授予额外权限。</p>
@@ -134,7 +134,7 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
                   >
                     <span className="label-chip-summary">
                       <span className="label-dot" style={{ background: LABEL_DOT_COLORS[item.colorToken] ?? 'var(--muted-foreground)' }} aria-hidden="true" />
-                      <Tag text={item.name} color="info" />
+                      <Badge text={item.name} tone="info"  />
                       {item.lifecycle === 'archived' && <Badge text="已归档" variant="secondary" />}
                       {item.taskCount !== undefined && <span className="label-count-text">{item.taskCount} 个任务</span>}
                     </span>
@@ -193,6 +193,7 @@ export function LabelDictionaryCard(props?: { fetcher?: FieldsFetcher }) {
             <Button text="取消" size="small" variant="text" className="btn-quiet" onClick={() => setCreateOpen(false)} />
             <Button
               text="确认新建"
+              icon="plus"
               size="middle"
               variant="primary"
               onClick={() => void createNew().then((ok) => { if (ok) setCreateOpen(false); })}

@@ -118,7 +118,11 @@ describe('SavedQueryNavPanel 过滤标签与固定导航面板', () => {
     }), expect.stringContaining('高'));
 
     // 取消固定维度
-    fireEvent.click(within(dimEntry).getByRole('button', { name: '取消固定' }));
+    const unpinBtn = within(dimEntry).getByRole('button', { name: '取消固定' });
+    expect(unpinBtn.textContent).toBe('');
+    expect(unpinBtn.querySelector('svg')).not.toBeNull();
+    expect(unpinBtn.closest('.saved-query-item-head')?.contains(within(dimEntry).getByRole('button', { name: '优先级' }))).toBe(true);
+    fireEvent.click(unpinBtn);
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v1/navigation/nav-dim-prio')).toBe(true));
   });
 
@@ -151,7 +155,19 @@ describe('SavedQueryNavPanel 过滤标签与固定导航面板', () => {
       return el;
     });
 
-    fireEvent.click(within(sq1Row).getAllByRole('button', { name: '删除' }).find((el) => el.tagName === 'BUTTON')!);
+    const pinBtn = within(sq1Row).getByRole('button', { name: '固定' });
+    const deleteBtn = within(sq1Row).getAllByRole('button', { name: '删除' }).find((el) => el.tagName === 'BUTTON')!;
+    expect(pinBtn.textContent).toBe('');
+    expect(pinBtn.querySelector('svg')).not.toBeNull();
+    expect(deleteBtn.textContent).toBe('');
+    expect(deleteBtn.querySelector('svg')).not.toBeNull();
+    const head = sq1Row.querySelector('.saved-query-item-head') as HTMLElement;
+    expect(head).toBeTruthy();
+    expect(head.contains(within(sq1Row).getByRole('button', { name: '我的高优筛选' }))).toBe(true);
+    expect(head.contains(pinBtn)).toBe(true);
+    expect(head.contains(deleteBtn)).toBe(true);
+
+    fireEvent.click(deleteBtn);
     const pcTitle = document.querySelector('[data-slot="popconfirm-title"]') as HTMLElement;
     expect(pcTitle?.textContent).toContain('我的高优筛选');
     expect(calls.some((c) => c.method === 'DELETE' && c.url.includes('saved-queries'))).toBe(false);

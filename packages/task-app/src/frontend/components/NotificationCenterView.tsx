@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Empty, Icon, Message, Segmented, Switch, Tag } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Empty, Icon, Message, Segmented, Switch } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -189,8 +189,8 @@ export function NotificationCenterView(props?: {
       <header data-testid="messages-header" className="ledger-page-head app-sticky-head">
         <h1 className="ledger-page-title">消息中心</h1>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button text="订阅偏好" size="small" variant="text" onClick={() => { setShowPrefs((v) => !v); setNotice(''); }} />
-          <Button text="全部标为已读" variant="primary" size="small" onClick={() => void runAndReload(async () => {
+          <Button text="订阅偏好" size="small" variant="text" className="btn-quiet" icon="bell" onClick={() => { setShowPrefs((v) => !v); setNotice(''); }} />
+          <Button text="全部标为已读" icon="check" variant="primary" size="small" onClick={() => void runAndReload(async () => {
             await readBody(await fetcher('/api/v1/notifications/read', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -207,7 +207,7 @@ export function NotificationCenterView(props?: {
         <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
           <Switch aria-label="仅看未读" label="仅看未读" value={unreadOnly} onChange={setUnreadOnly} />
           <Switch aria-label="显示稍后处理" label="显示稍后处理" value={includeSnoozed} onChange={setIncludeSnoozed} />
-          <Tag text={`未读 ${counts?.all.unread ?? 0}`} color={counts?.all.unread ? 'info' : 'default'} />
+          <Badge text={`未读 ${counts?.all.unread ?? 0}`} tone={counts?.all.unread ? 'info' : 'neutral'}  />
         </div>
       </section>
 
@@ -221,7 +221,7 @@ export function NotificationCenterView(props?: {
               <h2 className="notif-prefs-title">通知订阅偏好</h2>
               <p className="notif-prefs-desc">关闭某类通知后，将不再为该类事件生成新消息提醒。</p>
             </div>
-            <Tag text={`已开启 ${enabledPrefCount}/5 类`} color={enabledPrefCount > 0 ? 'info' : 'default'} />
+            <Badge text={`已开启 ${enabledPrefCount}/5 类`} tone={enabledPrefCount > 0 ? 'info' : 'neutral'}  />
           </div>
 
           <div className="notif-pref-list">
@@ -256,7 +256,7 @@ export function NotificationCenterView(props?: {
               <Button className="ledger-link-btn" text="全部开启" variant="link" size="small" onClick={() => setPrefs({ mention: true, feedback: true, review: true, overdue_blocked: true, failure: true })} />
               <Button className="ledger-link-btn" text="全部关闭" variant="link" size="small" onClick={() => setPrefs({ mention: false, feedback: false, review: false, overdue_blocked: false, failure: false })} />
             </div>
-            <Button text="保存订阅偏好" size="middle" variant="primary" loading={savingPrefs} disabled={!prefsDirty} onClick={() => void savePrefs()} />
+            <Button text="保存订阅偏好" icon="save" size="middle" variant="primary" loading={savingPrefs} disabled={!prefsDirty} onClick={() => void savePrefs()} />
           </div>
         </section>
       )}
@@ -275,22 +275,23 @@ export function NotificationCenterView(props?: {
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     {!n.read && <Badge text="未读" variant="default" />}
                     <Badge text={KIND_LABELS[n.kind as KindKey] ?? n.kind} variant="outline" />
-                    {n.aggregateCount > 1 && <Tag text={`×${n.aggregateCount}`} />}
+                    {n.aggregateCount > 1 && <Badge tone="neutral" text={`×${n.aggregateCount}`}  />}
                   </div>
                 }
               >
                 <div style={{ display: 'grid', gap: 10 }}>
                   {n.body && <div style={{ fontSize: 14, color: 'var(--foreground)' }}>{n.body}</div>}
-                  <div style={{ fontSize: 12, color: 'var(--muted-foreground)', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                    <span>最近更新：{formatTime(n.lastEventAt)}</span>
-                    {n.snoozedUntil && <span>稍后处理至：{formatTime(n.snoozedUntil)}</span>}
-                  </div>
-                  <div className="row-reveal-actions" style={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: 12, color: 'var(--muted-foreground)', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                      <span>最近更新：{formatTime(n.lastEventAt)}</span>
+                      {n.snoozedUntil && <span>稍后处理至：{formatTime(n.snoozedUntil)}</span>}
+                    </div>
+                    <div className="row-reveal-actions" style={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', marginLeft: 'auto' }}>
                     <Button
                       text={n.read ? '标为未读' : '标为已读'}
                       variant="text"
                       size="small"
-                      className="btn-quiet"
+                      className="msg-action-btn"
                       onClick={() => void runAndReload(async () => {
                         await readBody(await fetcher(`/api/v1/notifications/${encodeURIComponent(n.id)}`, {
                           method: 'PATCH',
@@ -300,24 +301,25 @@ export function NotificationCenterView(props?: {
                       })}
                     />
                     <span style={{ fontSize: 12, color: 'var(--muted-foreground)', marginLeft: 4 }}>稍后处理：</span>
-                    <Button text="1小时后" variant="text" size="small" className="btn-quiet" onClick={() => void runAndReload(async () => {
+                    <Button text="1小时后" variant="text" size="small" className="msg-action-btn" onClick={() => void runAndReload(async () => {
                       await readBody(await fetcher(`/api/v1/notifications/${encodeURIComponent(n.id)}`, {
                         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'snooze', snoozePreset: '1h' }),
                       }));
                     }, '已稍后处理 1 小时')} />
-                    <Button text="明天" variant="text" size="small" className="btn-quiet" onClick={() => void runAndReload(async () => {
+                    <Button text="明天" variant="text" size="small" className="msg-action-btn" onClick={() => void runAndReload(async () => {
                       await readBody(await fetcher(`/api/v1/notifications/${encodeURIComponent(n.id)}`, {
                         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'snooze', snoozePreset: 'tomorrow' }),
                       }));
                     }, '已稍后处理到明天')} />
-                    <Button text="下周" variant="text" size="small" className="btn-quiet" onClick={() => void runAndReload(async () => {
+                    <Button text="下周" variant="text" size="small" className="msg-action-btn" onClick={() => void runAndReload(async () => {
                       await readBody(await fetcher(`/api/v1/notifications/${encodeURIComponent(n.id)}`, {
                         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'snooze', snoozePreset: 'nextWeek' }),
                       }));
                     }, '已稍后处理到下周')} />
                     {n.taskId && (
-                      <Button text="打开任务" variant="text" size="small" className="btn-quiet btn-quiet-strong" onClick={() => handleOpen(n)} />
+                      <Button text="打开任务" icon="arrow-up-right" variant="text" size="small" className="msg-action-btn msg-action-primary" onClick={() => handleOpen(n)} />
                     )}
+                    </div>
                   </div>
                 </div>
               </Card>

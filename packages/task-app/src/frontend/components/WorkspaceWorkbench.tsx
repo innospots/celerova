@@ -1,20 +1,11 @@
 'use client';
 
-import {
-  Button,
-  Card,
-  Flex,
-  Icon,
-  Input,
-  Message,
-  Progress,
-  Select,
-  Statistic,
-  Tag,
-  Text,
-} from '@pactor-app/ui/components';
-import { Chat, ChatServicesProvider, type ChatEvent, type ChatServices } from '@pactor-app/chat';
+import { Badge, Button, Card, Flex, Icon, Input, Message, Progress, Select, Statistic, Text } from '@pactor-app/ui/components';
+import { buildPlanContextSources, type PlanChatResultData } from '../plan-chat';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
+import { PlanChatPanel } from './PlanChatPanel';
+import { useChatOpenFlag } from '../chat-session-store';
+import type { PlanConfirmInput } from './PlanInlinePreviewCard';
 import { DataTable, type DataTableColumn, type DataTableRow, type DataTableTagTone } from '@pactor-pro/components';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -37,10 +28,14 @@ interface MemberBrief {
 interface TaskRow {
   id: string;
   title: string;
+  code?: string;
   projectId: string;
+  typeId?: string;
   statusId: string;
   statusCategory: string;
   priority: string;
+  estimate?: number | string | null;
+  labelIds?: string[];
   assigneeId: string | null;
   ownerId?: string | null;
   version: number;
@@ -48,19 +43,10 @@ interface TaskRow {
   updatedAt?: string;
 }
 
-interface PlanItem {
-  title: string;
-  estimateDays: number;
-  dependsOn: number | null;
-}
-
-interface ActivePlan {
-  title: string;
-  summary: string;
-  items: PlanItem[];
-  projectId: string;
-  projectName: string;
-  applied: boolean;
+interface LabelBrief {
+  id: string;
+  name: string;
+  colorToken?: string;
 }
 
 const STATUS_CATEGORIES = [
@@ -83,10 +69,46 @@ const STATUS_TAG_TONES: Record<string, DataTableTagTone> = {
   已取消: 'gray',
 };
 
+const PRIORITY_LABELS: Record<string, string> = { urgent: '紧急', high: '高', normal: '普通', medium: '中', low: '低', none: '无' };
+
+const PRIORITY_TAG_TONES: Record<string, DataTableTagTone> = {
+  紧急: 'pink',
+  高: 'amber',
+  普通: 'blue',
+  中: 'blue',
+  低: 'gray',
+  无: 'gray',
+};
+
+const TABLE_TAG_TONES: Record<string, DataTableTagTone> = { ...STATUS_TAG_TONES, ...PRIORITY_TAG_TONES };
+
+function labelTokenToTableTone(colorToken?: string): DataTableTagTone {
+  if (colorToken === 'sky') return 'blue';
+  if (colorToken === 'rose') return 'pink';
+  if (colorToken === 'green') return 'green';
+  if (colorToken === 'amber') return 'amber';
+  if (colorToken === 'violet') return 'violet';
+  return 'gray';
+}
+
+function formatDateTimeShort(value?: string): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 16).replace('T', ' ');
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 const TABLE_COLUMNS: DataTableColumn[] = [
-  { key: 'title', label: '任务', type: 'title', width: 280, fixed: 'left' },
-  { key: 'assignee', label: '负责人', type: 'text', width: 150 },
-  { key: 'status', label: '状态', type: 'tag', width: 140, options: STATUS_CATEGORIES.map((s) => s.label) },
+  { key: 'title', label: '任务', type: 'title', width: 260, fixed: 'left' },
+  { key: 'code', label: '编号', type: 'text', width: 96, editable: false },
+  { key: 'assignee', label: '负责人', type: 'text', width: 116 },
+  { key: 'status', label: '状态', type: 'tag', width: 116, options: STATUS_CATEGORIES.map((s) => s.label) },
+  { key: 'priority', label: '优先级', type: 'tag', width: 96, options: Object.values(PRIORITY_LABELS), editable: false },
+  { key: 'labels', label: '标签', type: 'tag', width: 170, editable: false },
+  { key: 'estimate', label: '估算(天)', type: 'number', width: 96, editable: false },
+  { key: 'dueDate', label: '截止日期', type: 'text', width: 118, editable: false },
+  { key: 'updatedAt', label: '更新时间', type: 'text', width: 132, editable: false },
 ];
 
 const ALL_PROJECTS_VALUE = '__all__';
@@ -129,6 +151,7 @@ export function WorkspaceWorkbench(props: {
   const [projects, setProjects] = useState<ProjectBrief[]>([]);
   const [members, setMembers] = useState<MemberBrief[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
+  const [allLabels, setAllLabels] = useState<LabelBrief[]>([]);
   const [milestones, setMilestones] = useState<Array<{ id: string; name?: string }>>([]);
   const tasksRef = useRef<TaskRow[]>([]);
 
@@ -141,11 +164,10 @@ export function WorkspaceWorkbench(props: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [activePlan, setActivePlan] = useState<ActivePlan | null>(null);
-  const [editingPlan, setEditingPlan] = useState(false);
   const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
 
   const [quickOpen, setQuickOpen] = useState(false);
+  const [wsAiOpen, setWsAiOpen] = useChatOpenFlag('workspace:aiOpen', false);
   const tableSyncingRef = useRef(false);
 
   const showError = useCallback((message: string | null) => {
@@ -172,12 +194,14 @@ export function WorkspaceWorkbench(props: {
       fetcher('/api/v1/members').then(parseJson).catch(() => ({ members: [] })),
       fetcher('/api/v1/tasks?limit=200').then(parseJson).catch(() => ({ rows: [] })),
       fetcher('/api/v1/milestones').then(parseJson).catch(() => ({ milestones: [] })),
-    ]).then(([pBody, mBody, tBody, msBody]) => {
+      fetcher('/api/v1/labels').then(parseJson).catch(() => ({ labels: [] })),
+    ]).then(([pBody, mBody, tBody, msBody, lBody]) => {
       if (cancelled) return;
       setProjects(Array.isArray(pBody.projects) ? (pBody.projects as ProjectBrief[]) : []);
       setMembers(Array.isArray(mBody.members) ? (mBody.members as MemberBrief[]) : []);
       applyLoadedTasks(Array.isArray(tBody.rows) ? (tBody.rows as TaskRow[]) : []);
       setMilestones(Array.isArray(msBody.milestones) ? (msBody.milestones as Array<{ id: string; name?: string }>) : []);
+      setAllLabels(Array.isArray(lBody.labels) ? (lBody.labels as LabelBrief[]) : []);
     }).catch((e) => {
       if (!cancelled) showError(e instanceof Error ? e.message : String(e));
     });
@@ -336,78 +360,65 @@ export function WorkspaceWorkbench(props: {
     }
   };
 
+  const chatContextSources = useMemo(
+    () => buildPlanContextSources({ projects, tasks, projectId: selectedProjectId }),
+    [projects, tasks, selectedProjectId],
+  );
+
+  const wsAiPanelRef = useRef<HTMLDivElement>(null);
+  const [wsAiFixedBox, setWsAiFixedBox] = useState<{ left: number; width: number } | null>(null);
+
   useEffect(() => {
-    setActivePlan(null);
-    setEditingPlan(false);
-  }, [selectedProjectId]);
-
-  const chatServices = useMemo<ChatServices>(() => {
-    const transport = {
-      async *send(input: { text: string }): AsyncGenerator<ChatEvent> {
-        const res = await fetcher('/api/v1/workspace/plan-preview', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: input.text, projectId: selectedProjectId }),
-        });
-        const data = await parseJson(res);
-        const plan = data.plan as { title?: string; summary?: string; items?: PlanItem[] } | undefined;
-        const scope = data.scope as { projectId?: unknown; projectName?: unknown } | undefined;
-        const planProjectId = typeof scope?.projectId === 'string' && scope.projectId ? scope.projectId : targetProjectId;
-        const planProjectName =
-          projects.find((p) => p.id === planProjectId)?.name ||
-          (typeof scope?.projectName === 'string' && scope.projectId ? scope.projectName : '') ||
-          targetProjectName;
-
-        const blocks: string[] = [];
-        if (data.reply) blocks.push(String(data.reply));
-        if (plan && Array.isArray(plan.items)) {
-          setActivePlan({
-            title: plan.title || '任务计划预览',
-            summary: plan.summary || '',
-            items: plan.items.map((i) => ({ ...i })),
-            projectId: planProjectId,
-            projectName: planProjectName,
-            applied: false,
-          });
-          setEditingPlan(false);
-          if (plan.summary) blocks.push(String(plan.summary));
-          blocks.push(
-            plan.items
-              .map((it, idx) => `${idx + 1}. ${it.title}（预计 ${it.estimateDays} 天 · ${it.dependsOn === null ? '无依赖' : '依赖上一步'}）`)
-              .join('\n'),
-          );
-          blocks.push('预览确认前不会改动中间工作区；可在下方计划卡中编辑并点击「确认」。');
-        }
-
-        const content = blocks.join('\n\n');
-        yield { type: 'message.start', messageId: 'assistant', role: 'assistant' };
-        yield { type: 'text.delta', messageId: 'assistant', delta: content, format: 'markdown' };
-        yield { type: 'message.end', messageId: 'assistant' };
-      },
+    if (!wsAiOpen) {
+      setWsAiFixedBox(null);
+      return;
+    }
+    const update = () => {
+      if (window.innerWidth <= 1080) {
+        setWsAiFixedBox(null);
+        return;
+      }
+      const panel = wsAiPanelRef.current;
+      const grid = panel?.parentElement;
+      if (!panel || !grid) return;
+      const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ').map((v) => parseFloat(v)).filter((n) => !Number.isNaN(n));
+      const width = tracks.length >= 2 ? tracks[tracks.length - 1]! : panel.getBoundingClientRect().width;
+      const gridRect = grid.getBoundingClientRect();
+      const padRight = parseFloat(getComputedStyle(grid).paddingRight || '0') || 0;
+      const left = gridRect.right - padRight - width;
+      setWsAiFixedBox({ left: Math.round(left * 10) / 10, width: Math.round(width * 10) / 10 });
     };
-    return { transport };
-  }, [fetcher, projects, selectedProjectId, targetProjectId, targetProjectName]);
+    update();
+    const raf = requestAnimationFrame(update);
+    window.addEventListener('resize', update);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', update);
+    };
+  }, [wsAiOpen]);
 
-  const updatePlanItemTitle = (index: number, value: string) => {
-    setActivePlan((prev) => {
-      if (!prev) return prev;
-      return { ...prev, items: prev.items.map((it, i) => (i === index ? { ...it, title: value } : it)) };
-    });
-  };
+  const resolvePlanMeta = useCallback((data: PlanChatResultData) => {
+    const scope = data.scope;
+    const planProjectId = typeof scope?.projectId === 'string' && scope.projectId ? scope.projectId : targetProjectId;
+    const planProjectName =
+      projects.find((p) => p.id === planProjectId)?.name ||
+      (typeof scope?.projectName === 'string' && scope.projectId ? scope.projectName : '') ||
+      targetProjectName;
+    return { projectId: planProjectId, projectName: planProjectName };
+  }, [projects, targetProjectId, targetProjectName]);
 
-  const confirmPlan = async (plan: ActivePlan) => {
-    if (plan.applied || busy) return;
+  const handleConfirmInlinePlan = useCallback(async (payload: PlanConfirmInput): Promise<boolean> => {
     setBusy(true);
     showError(null);
     try {
-      const items = plan.items.filter((it) => it.title.trim());
+      const items = payload.items.filter((it) => it.title.trim());
       for (const item of items) {
         const res = await fetcher('/api/v1/tasks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             title: item.title.trim(),
-            projectId: plan.projectId,
+            projectId: payload.projectId,
             typeId: 'Task',
             estimate: item.estimateDays,
             description: '由工作台 AI 计划预览确认创建',
@@ -416,16 +427,16 @@ export function WorkspaceWorkbench(props: {
         await parseJson(res);
       }
       await loadTasks();
-      setEditingPlan(false);
-      setActivePlan((prev) => (prev ? { ...prev, applied: true } : null));
-      setNotice(`已在「${plan.projectName}」确认创建 ${items.length} 项任务`);
+      setNotice(`已在「${payload.projectName}」确认创建 ${items.length} 项任务`);
+      return true;
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));
       await loadTasks().catch(() => undefined);
+      return false;
     } finally {
       setBusy(false);
     }
-  };
+  }, [fetcher, loadTasks, showError]);
 
   const scopedRows = useMemo(
     () => (selectedProjectId ? tasks.filter((t) => t.projectId === selectedProjectId) : tasks),
@@ -449,13 +460,27 @@ export function WorkspaceWorkbench(props: {
   const tableRows = useMemo<DataTableRow[]>(() => {
     const memberNames = new Map(members.map((m) => [m.id, m.name]));
     const projectNames = new Map(projects.map((p) => [p.id, p.name]));
-    return visibleRows.map((r) => ({
-      id: r.id,
-      title: { title: r.title, subtitle: projectNames.get(r.projectId) ?? r.projectId },
-      assignee: r.assigneeId ? (memberNames.get(r.assigneeId) ?? r.assigneeId) : '未分配',
-      status: statusLabelOf(r.statusCategory),
-    }));
-  }, [members, projects, visibleRows]);
+    const labelById = new Map(allLabels.map((l) => [l.id, l]));
+    return visibleRows.map((r) => {
+      const labelTags = (Array.isArray(r.labelIds) ? r.labelIds : [])
+        .map((lid) => labelById.get(lid))
+        .filter((l): l is LabelBrief => Boolean(l))
+        .map((l) => ({ label: l.name, tone: labelTokenToTableTone(l.colorToken) }));
+      const estimateNum = r.estimate === null || r.estimate === undefined || r.estimate === '' ? undefined : Number(r.estimate);
+      return {
+        id: r.id,
+        title: { title: r.title, subtitle: projectNames.get(r.projectId) ?? r.projectId },
+        code: r.code || r.id,
+        assignee: r.assigneeId ? (memberNames.get(r.assigneeId) ?? r.assigneeId) : '未分配',
+        status: statusLabelOf(r.statusCategory),
+        priority: PRIORITY_LABELS[r.priority] ?? (r.priority || '普通'),
+        labels: labelTags,
+        estimate: estimateNum !== undefined && Number.isFinite(estimateNum) ? estimateNum : undefined,
+        dueDate: r.dueDate ? String(r.dueDate).slice(0, 10) : '—',
+        updatedAt: formatDateTimeShort(r.updatedAt),
+      };
+    });
+  }, [members, projects, allLabels, visibleRows]);
 
   const riskStats = useMemo(() => {
     const active = scopedRows.filter((t) => t.statusCategory !== 'canceled');
@@ -528,7 +553,7 @@ export function WorkspaceWorkbench(props: {
             <Input search ariaLabel="搜索快捷命令" placeholder="搜索 / 快捷命令" value={searchText} onChange={setSearchText} size="small" />
           </div>
           <span data-testid="top-quick-new">
-            <Button text="+ 新建任务" variant="primary" size="small" onClick={openCreateDialog} />
+            <Button text="新建任务" icon="plus" variant="primary" size="small" onClick={openCreateDialog} />
           </span>
           <div className="ws-nav-links">
             <Button className="ledger-link-btn" text="消息中心" variant="link" size="small" onClick={() => navigate('/messages')} />
@@ -537,16 +562,24 @@ export function WorkspaceWorkbench(props: {
             <Button className="ledger-link-btn" text="设置" variant="link" size="small" onClick={() => navigate('/tasks/settings')} />
             <Button className="ledger-link-btn" text="用户设置" variant="link" size="small" onClick={() => navigate('/profile')} />
           </div>
+          <Button
+            text="AI 对话"
+            icon="sparkles"
+            size="small"
+            variant="text"
+            className={wsAiOpen ? 'btn-quiet btn-quiet-active' : 'btn-quiet'}
+            onClick={() => setWsAiOpen((v) => !v)}
+          />
         </div>
       </div>
 
-      <div className="ws-body-grid">
+      <div className={`ws-body-grid${wsAiOpen ? ' ws-body-grid--ai' : ''}`}>
         <div className="ws-left-col">
-          <div className="ws-overview-band">
+          <div className={`ws-overview-band${projectBreakdowns.length === 1 && !wsAiOpen ? ' ws-overview-band--inline' : ''}`}>
             <section className="ledger-soft-panel ws-summary-card" data-testid="workspace-overview-stats" aria-label="范围概览">
           <div className="ws-summary-head">
             <span className="ws-summary-title">范围概览</span>
-            <Tag text={scopeName} color={selectedProject ? 'info' : 'default'} />
+            <Badge text={scopeName} tone={selectedProject ? 'info' : 'neutral'}  />
           </div>
           <div className="ws-metric-grid">
             <button type="button" data-testid="metric-today" className={`ws-metric-tile${activeTab === 'today' ? ' is-active' : ''}`} onClick={() => setActiveTab('today')}>
@@ -583,10 +616,9 @@ export function WorkspaceWorkbench(props: {
                     <div className="pulse-card-title-group">
                       <div className="pulse-card-title-row">
                         <Button className="pulse-title-link" text={pb.name} variant="link" size="small" onClick={() => setDetailProjectId(pb.id)} />
-                        <Tag
-                          text={pb.total === 0 ? '待启动' : pb.done === pb.total ? '已达成' : '推进中'}
-                          color={pb.total === 0 ? 'default' : pb.done === pb.total ? 'success' : 'info'}
-                        />
+                        <Badge
+                          text={pb.total === 0 ? '待启动' : pb.done === pb.total ? '已达成' : '推进中'} tone={pb.total === 0 ? 'neutral' : pb.done === pb.total ? 'success' : 'info'}
+                         />
                       </div>
                       <div className="pulse-card-meta">{`有效任务 ${pb.total} 项 · 已完成 ${pb.done} 项`}</div>
                     </div>
@@ -613,7 +645,7 @@ export function WorkspaceWorkbench(props: {
                 title={selectedProject ? `${selectedProject.name} · 任务` : '任务列表'}
                 columns={TABLE_COLUMNS}
                 rows={tableRows}
-                tagTones={STATUS_TAG_TONES}
+                tagTones={TABLE_TAG_TONES}
                 editable
                 paginate
                 pageSize={20}
@@ -637,8 +669,8 @@ export function WorkspaceWorkbench(props: {
                 <Statistic title="里程碑" value={milestones.length} />
                 <Statistic title="有效任务" value={riskStats.total} />
                 <Statistic title="已完成" value={riskStats.done} />
-                <Tag text={`待审核 ${riskStats.review}`} color={riskStats.review > 0 ? 'info' : 'default'} />
-                <Tag text={`阻塞 ${riskStats.blocked}`} color={riskStats.blocked > 0 ? 'error' : 'default'} />
+                <Badge text={`待审核 ${riskStats.review}`} tone={riskStats.review > 0 ? 'info' : 'neutral'}  />
+                <Badge text={`阻塞 ${riskStats.blocked}`} tone={riskStats.blocked > 0 ? 'danger' : 'neutral'}  />
               </Flex>
               <Progress value={riskStats.total > 0 ? Math.round((riskStats.done / riskStats.total) * 100) : 0} className="ledger-progress-blue" />
               <div data-testid="risk-summary-text">
@@ -657,66 +689,36 @@ export function WorkspaceWorkbench(props: {
           </div>
         </div>
 
+        {wsAiOpen && (
         <div
+          ref={wsAiPanelRef}
           data-testid="workspace-ai-chat"
           className="ledger-chat-panel ledger-soft-panel ws-ai-sticky"
+          style={wsAiFixedBox ? { position: 'fixed', top: 74, left: wsAiFixedBox.left, width: wsAiFixedBox.width, height: 'calc(100dvh - 90px)' } : undefined}
         >
-          <ChatServicesProvider value={chatServices}>
-            <Chat
-              key={selectedProjectId ?? '__all__'}
-              title={selectedProject ? `AI 对话 · ${selectedProject.name}` : 'AI 对话 · 当前空间'}
-              greeting="告诉我目标，我会先在这里给出计划预览；点击「确认」前，中间工作区不会改动。"
-              subtitle={`本地规则演示 · 与当前范围绑定：${scopeName}`}
-              headerExtra={<Tag text={scopeName} color={selectedProject ? 'info' : 'default'} />}
-              messageActions={[
-                'copy',
-                { id: 'confirm-plan', label: '确认计划并创建任务', icon: 'check', roles: ['assistant'] },
-              ]}
-              onMessageAction={(actionId) => {
-                if (actionId === 'confirm-plan' && activePlan && !activePlan.applied) void confirmPlan(activePlan);
-              }}
-              composerBottom={activePlan ? (
-                <div data-testid="workspace-plan-preview" style={{ border: '1px solid var(--border, #e5e5e5)', borderRadius: 8, padding: 10, display: 'grid', gap: 6, maxHeight: 250, overflowY: 'auto', background: 'var(--card, #fff)', textAlign: 'left' }}>
-                  <Flex justify="space-between" align="center" gap={6}>
-                    <Text strong size="small">{`计划预览 · ${activePlan.title}`}</Text>
-                    {activePlan.applied && <Tag text="已创建" color="success" />}
-                  </Flex>
-                  <Text size="small" type="secondary" style={{ textAlign: 'left' }}>{`创建到项目：${activePlan.projectName}`}</Text>
-                  <Flex direction="vertical" align="start" gap={6}>
-                    {activePlan.items.map((item, idx) => (
-                      <Flex key={`plan-item-${idx}`} direction="vertical" align="start" gap={2} style={{ width: '100%', textAlign: 'left' }}>
-                        {editingPlan && !activePlan.applied ? (
-                          <Input
-                            size="small"
-                            ariaLabel={`预览标题-${idx}`}
-                            value={item.title}
-                            onChange={(v) => updatePlanItemTitle(idx, v)}
-                          />
-                        ) : (
-                          <Text size="small" strong>{item.title}</Text>
-                        )}
-                        <Text size="small" type="secondary">
-                          {`${item.estimateDays}天 · ${item.dependsOn === null ? '无依赖' : '依赖上一步'}`}
-                        </Text>
-                      </Flex>
-                    ))}
-                  </Flex>
-                  {!activePlan.applied && (
-                    <Flex gap={6} wrap style={{ marginTop: 4 }}>
-                      <Button
-                        text={editingPlan ? '完成编辑' : '编辑'}
-                        size="small"
-                        onClick={() => setEditingPlan((v) => !v)}
-                        disabled={busy}
-                      />
-                      <Button text="确认" variant="primary" size="small" onClick={() => void confirmPlan(activePlan)} disabled={busy} />
-                    </Flex>
-                  )}
-                </div>
-              ) : undefined}
-            />
-          </ChatServicesProvider>
+          <PlanChatPanel
+            key={selectedProjectId ? `project:${selectedProjectId}` : 'workspace:all'}
+            storageKey={selectedProjectId ? `project:${selectedProjectId}` : 'workspace:all'}
+            title={selectedProject ? `AI 对话 · ${selectedProject.name}` : 'AI 对话 · 当前空间'}
+            greeting="告诉我你的目标，我会先给出计划预览"
+            subtitle={`与当前范围「${scopeName}」绑定；点击「确认」前不会改动工作区任务。`}
+            suggestions={[
+              { label: '制定版本发布计划', prompt: '帮我制定一个版本发布计划' },
+              { label: '拆解本周重点工作', prompt: '拆解本周重点工作的执行步骤' },
+              { label: '梳理阻塞处理顺序', prompt: '梳理当前阻塞任务的处理顺序' },
+              { label: '生成验收测试清单', prompt: '生成阶段验收与回归测试清单' },
+            ]}
+            contexts={chatContextSources}
+            fetcher={fetcher}
+            getProjectId={() => selectedProjectId}
+            resolveProjectMeta={resolvePlanMeta}
+            planTestId="workspace-plan-preview"
+            onConfirm={handleConfirmInlinePlan}
+            onNewSessionNotice={() => setNotice('已开启新会话')}
+            onClose={() => setWsAiOpen(false)}
+          />
         </div>
+        )}
       </div>
 
       {detailProjectId && (
@@ -740,7 +742,7 @@ export function WorkspaceWorkbench(props: {
           <div className="label-dialog-form">
             <div className="scheme-dialog-summary">
               <Text size="small" type="secondary">默认继承当前范围项目</Text>
-              <Tag text={targetProjectName} color="info" />
+              <Badge text={targetProjectName} tone="info"  />
             </div>
             <div className="ms-field">
               <label className="ms-label" htmlFor="ws-quick-create-title">任务标题<span className="ms-required">*</span></label>

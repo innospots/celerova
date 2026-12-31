@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Empty, Markdown, Mentions, Message, Popconfirm, Segmented, Tag, Textarea } from '@pactor-app/ui/components';
+import { Badge, Button, Empty, Markdown, Mentions, Message, Popconfirm, Segmented, Textarea } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -255,7 +255,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
             <span>{formatShortTime(c.createdAt)}</span>
             {c.editedAt && <Badge text="已编辑" variant="outline" />}
             {c.mentionPrincipalIds.map((mid) => (
-              <Tag key={mid} text={`@${memberName(mid)}`} color="info" />
+              <Badge key={mid} text={`@${memberName(mid)}`} tone="info"  />
             ))}
           </div>
           <Markdown content={c.body} />
@@ -295,7 +295,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
               <label htmlFor={`edit-ta-${c.id}`} style={{ fontSize: 12 }}>编辑评论内容</label>
               <Textarea id={`edit-ta-${c.id}`} value={editDraft} onChange={setEditDraft} rows={2} />
               <div>
-                <Button text="保存评论修改" variant="primary" size="small" onClick={() => void submitEdit(c)} />
+                <Button text="保存评论修改" icon="save" variant="primary" size="small" onClick={() => void submitEdit(c)} />
               </div>
             </div>
           )}
@@ -304,7 +304,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
               <label htmlFor={`reply-ta-${c.id}`} style={{ fontSize: 12 }}>回复内容</label>
               <Textarea id={`reply-ta-${c.id}`} value={replyDraft} onChange={setReplyDraft} rows={2} placeholder={`回复 ${c.authorName}…`} />
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <Button text="发表回复" variant="primary" size="small" onClick={() => void submitReply(c.id)} />
+                <Button text="发表回复" icon="send" variant="primary" size="small" onClick={() => void submitReply(c.id)} />
                 <Button
                   text="取消"
                   size="small"
@@ -378,7 +378,7 @@ export function TaskCollaborationPanel(props: { taskId: string; fetcher?: Fields
               placeholder="输入评论（支持 Markdown，输入 @ 可提及成员）…"
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <Button text="发表评论" variant="primary" onClick={() => void submitNewComment()} />
+              <Button text="发表评论" icon="send" variant="primary" onClick={() => void submitNewComment()} />
             </div>
           </div>
 

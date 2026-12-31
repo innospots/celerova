@@ -1,7 +1,7 @@
 'use client';
 
-import { Button, Checkbox, Message, Segmented, Select, Tag, Text } from '@pactor-app/ui/components';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
+import { Badge, Button, Checkbox, Icon, Message, Segmented, Select, Text } from '@pactor-app/ui/components';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, IconButton } from '@pactor-app/ui/ui';
 import { useMemo, useState, type ReactNode } from 'react';
 
 type FieldAccessLevel = 'hidden' | 'readonly' | 'editable';
@@ -65,10 +65,17 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
   const [batchTick, setBatchTick] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [saveNotice, setSaveNotice] = useState('');
 
   const commit = (next: FieldAccessMatrixValue) => {
     if (props.value === undefined) setInnerValue(next);
+    setSaveNotice('');
     props.onChange?.(next);
+  };
+
+  const hasCondition = (fieldId: string, roleId: string): boolean => {
+    const cond = value.rules[fieldId]?.[roleId]?.condition;
+    return Boolean(cond && Object.keys(cond).length > 0);
   };
 
   const getLevel = (fieldId: string, roleId: string): FieldAccessLevel =>
@@ -114,11 +121,11 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
   const selectedLevel = selectedCell ? getLevel(selectedCell.fieldId, selectedCell.roleId) : undefined;
   const selectedRule = selectedCell ? value.rules[selectedCell.fieldId]?.[selectedCell.roleId] : undefined;
 
-  const batchSelect = (ariaLabel: string, onSet: (level: FieldAccessLevel) => void) => (
+  const batchSelect = (ariaLabel: string, onSet: (level: FieldAccessLevel) => void, placeholder = '批量设置') => (
     <Select
       key={`${ariaLabel}-${batchTick}`}
       size="small"
-      placeholder="批量设置"
+      placeholder={placeholder}
       options={LEVEL_OPTIONS}
       value=""
       allowClear={false}
@@ -134,8 +141,10 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
     if (!props.onSave || saving || readOnly) return;
     setSaving(true);
     setSaveError('');
+    setSaveNotice('');
     try {
       await props.onSave(value);
+      setSaveNotice('字段权限配置已保存');
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -154,29 +163,36 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
 
       <div className="access-toolbar">
         <div className="access-toolbar-group">
-          <span className="field-draft-label">分组筛选</span>
-          <Select
-            id="access-group-filter-select"
-            size="small"
-            options={[{ label: '全部字段组', value: '__all__' }, ...groups.filter(Boolean).map((g) => ({ label: g, value: g }))]}
-            value={groupFilter || '__all__'}
-            allowClear={false}
-            onChange={(v) => setGroupFilter(String(v) === '__all__' ? '' : String(v))}
-          />
+          <span className="field-draft-label">字段分组</span>
+          <span className="access-group-select">
+            <Select
+              id="access-group-filter-select"
+              size="small"
+              options={[{ label: '全部字段组', value: '__all__' }, ...groups.filter(Boolean).map((g) => ({ label: g, value: g }))]}
+              value={groupFilter || '__all__'}
+              allowClear={false}
+              onChange={(v) => setGroupFilter(String(v) === '__all__' ? '' : String(v))}
+            />
+          </span>
+          <Checkbox label="仅看敏感字段" value={onlySensitive} onChange={setOnlySensitive} />
         </div>
-        <Checkbox label="仅看敏感字段" value={onlySensitive} onChange={setOnlySensitive} />
+        <span className="access-toolbar-hint">悬停字段行可整行设置；单元格右侧图标配置访问条件</span>
       </div>
 
-      <div className="scheme-table-wrap">
+      <div className="scheme-table-wrap access-table-wrap">
         <table className="scheme-matrix-table access-table">
+          <colgroup>
+            <col className="access-col-field" />
+            {props.roles.map((role) => <col key={role.roleId} />)}
+          </colgroup>
           <thead>
             <tr>
-              <th>字段 / 角色</th>
+              <th scope="col" className="access-corner-th">字段 / 角色</th>
               {props.roles.map((role) => (
-                <th key={role.roleId}>
+                <th scope="col" key={role.roleId} className="access-role-th">
                   <div className="access-col-head">
-                    <span>{role.label}</span>
-                    <span aria-label={`access-column-batch-${role.roleId}`}>
+                    <span className="access-role-name">{role.label}</span>
+                    <span aria-label={`access-column-batch-${role.roleId}`} className="access-col-batch">
                       {batchSelect(`col-${role.roleId}`, (lv) => applyLevels(filteredFields.map((f) => f.fieldId), [role.roleId], lv))}
                     </span>
                   </div>
@@ -190,42 +206,47 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
               const rows = [
                 <tr key={`group-${g.group || '__empty'}`} data-access-group={g.group} className="access-group-row">
                   <td colSpan={props.roles.length + 1}>
-                    <Button
-                      text={`${g.group || '未分组'}（${g.items.length}）`}
-                      size="small"
-                      variant="text"
-                      icon={collapsed ? 'chevron-right' : 'chevron-down'}
-                      onClick={() =>
-                        setCollapsedGroups((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(g.group)) next.delete(g.group);
-                          else next.add(g.group);
-                          return next;
-                        })
-                      }
-                    />
+                    <span className="access-group-bar">
+                      <Button
+                        text={g.group || '未分组'}
+                        size="small"
+                        variant="text"
+                        icon={collapsed ? 'chevron-right' : 'chevron-down'}
+                        className="access-group-toggle"
+                        onClick={() =>
+                          setCollapsedGroups((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(g.group)) next.delete(g.group);
+                            else next.add(g.group);
+                            return next;
+                          })
+                        }
+                      />
+                      <Badge text={`${g.items.length} 项`} tone="neutral" />
+                    </span>
                   </td>
                 </tr>,
               ];
               if (!collapsed) {
                 for (const f of g.items) {
                   rows.push(
-                    <tr key={f.fieldId} data-access-field-row={f.fieldId}>
-                      <th>
+                    <tr key={f.fieldId} data-access-field-row={f.fieldId} className="row-reveal-host access-field-row">
+                      <th scope="row" className="access-field-th">
                         <div className="access-field-head">
                           <div className="access-field-title">
                             <span>{f.label}</span>
-                            {f.sensitive ? <Tag text="敏感" color="warning" /> : null}
+                            {f.sensitive ? <Badge text="敏感" tone="warning" /> : null}
                           </div>
-                          <span aria-label={`access-row-batch-${f.fieldId}`} className="access-row-batch">
-                            {batchSelect(`row-${f.fieldId}`, (lv) => applyLevels([f.fieldId], props.roles.map((r) => r.roleId), lv))}
+                          <span aria-label={`access-row-batch-${f.fieldId}`} className="access-row-batch row-reveal-actions">
+                            {batchSelect(`row-${f.fieldId}`, (lv) => applyLevels([f.fieldId], props.roles.map((r) => r.roleId), lv), '整行设置')}
                           </span>
                         </div>
                       </th>
                       {props.roles.map((role) => {
                         const lv = getLevel(f.fieldId, role.roleId);
+                        const conditioned = hasCondition(f.fieldId, role.roleId);
                         return (
-                          <td key={role.roleId}>
+                          <td key={role.roleId} className="access-cell-td">
                             <div className="access-cell-stack">
                               <Segmented
                                 aria-label={`${f.label}-${role.label}权限`}
@@ -235,12 +256,14 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
                                 onChange={(next) => applyLevels([f.fieldId], [role.roleId], String(next) as FieldAccessLevel)}
                               />
                               {lv !== 'hidden' ? (
-                                <span data-access-condition={`${f.fieldId}:${role.roleId}`}>
-                                  <Button
-                                    text="条件"
-                                    size="small"
-                                    variant="link"
-                                    className="ledger-link-btn"
+                                <span data-access-condition={`${f.fieldId}:${role.roleId}`} className="access-condition-wrap">
+                                  <IconButton
+                                    icon={<Icon name="filter" size={13} />}
+                                    label={`${f.label}-${role.label}访问条件`}
+                                    tooltip={conditioned ? '已配置访问条件，点击编辑' : '设置访问条件'}
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className={`access-condition-btn${conditioned ? ' access-condition-active' : ''}`}
                                     onClick={() => setSelectedCell({ fieldId: f.fieldId, roleId: role.roleId })}
                                   />
                                 </span>
@@ -260,6 +283,7 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
       </div>
 
       {saveError ? <Message content={saveError} variant="error" /> : null}
+      {saveNotice ? <Message content={saveNotice} variant="success" /> : null}
 
       <Dialog open={Boolean(selectedCell && selectedLevel !== 'hidden')} onOpenChange={(open: boolean) => { if (!open) setSelectedCell(null); }}>
         <DialogContent data-testid="access-condition-dialog" className="access-condition-dialog sm:max-w-xl" closeLabel="关闭弹窗">
@@ -273,12 +297,11 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
           {selectedCell ? (
             <div className="label-dialog-form" data-access-condition-panel="true">
               <div className="scheme-dialog-summary">
-                <Tag text={props.fields.find((f) => f.fieldId === selectedCell.fieldId)?.label ?? selectedCell.fieldId} color="default" />
-                <Tag text={props.roles.find((r) => r.roleId === selectedCell.roleId)?.label ?? selectedCell.roleId} color="default" />
-                <Tag
-                  text={`当前权限：${(LEVEL_OPTIONS.find((o) => o.value === (selectedLevel ?? DEFAULT_LEVEL))?.label) ?? '只读'}`}
-                  color="info"
-                />
+                <Badge text={props.fields.find((f) => f.fieldId === selectedCell.fieldId)?.label ?? selectedCell.fieldId} tone="neutral"  />
+                <Badge text={props.roles.find((r) => r.roleId === selectedCell.roleId)?.label ?? selectedCell.roleId} tone="neutral"  />
+                <Badge
+                  text={`当前权限：${(LEVEL_OPTIONS.find((o) => o.value === (selectedLevel ?? DEFAULT_LEVEL))?.label) ?? '只读'}`} tone="info"
+                 />
               </div>
               <div className="ms-field">
                 <span className="ms-label">附加访问条件</span>
@@ -313,9 +336,9 @@ export function FieldAccessMatrix(props: FieldAccessMatrixProps) {
       </Dialog>
 
       {!readOnly && props.onSave ? (
-        <div className="scheme-footer">
+        <div className="scheme-footer access-footer">
           <span data-save-field-access>
-            <Button text="保存权限配置" variant="primary" size="small" loading={saving} onClick={() => void handleSave()} />
+            <Button text="保存权限配置" icon="save" variant="primary" size="small" className="access-save-btn" loading={saving} onClick={() => void handleSave()} />
           </span>
         </div>
       ) : null}

@@ -1,6 +1,6 @@
 'use client';
 
-import { AvatarGroup, Badge, Button, Flex, Message, Progress, Separator, Statistic, Tag, Text, type AvatarProps } from '@pactor-app/ui/components';
+import { AvatarGroup, Badge, Button, Flex, Message, Progress, Separator, Statistic, Text, type AvatarProps } from '@pactor-app/ui/components';
 import {
   Dialog,
   DialogContent,
@@ -228,8 +228,8 @@ export function ProjectDetailDialog(props: {
         {project ? (
           <Flex direction="vertical" gap={14} align="start" style={{ width: '100%' }}>
             <Flex gap={10} align="center" wrap>
-              <Tag text={project.visibility === 'public' ? '公开' : '私有'} color={project.visibility === 'public' ? 'info' : 'default'} />
-              <Tag text={project.status === 'archived' ? '已归档' : '进行中'} color={project.status === 'archived' ? 'default' : 'success'} />
+              <Badge text={project.visibility === 'public' ? '公开' : '私有'} tone={project.visibility === 'public' ? 'info' : 'neutral'}  />
+              <Badge text={project.status === 'archived' ? '已归档' : '进行中'} tone={project.status === 'archived' ? 'neutral' : 'success'}  />
               <Badge text={`负责人：${ownerName}`} variant="outline" />
               <Text size="small" type="secondary">{`产品线：${project.productLine ?? '未设置'}`}</Text>
             </Flex>
@@ -257,7 +257,7 @@ export function ProjectDetailDialog(props: {
                   {userMembers.length > 0 ? (
                     <div data-testid="project-member-category-user" className="project-member-avatar-block">
                       <div className="project-member-group-heading">
-                        <Tag text="人员" color="default" />
+                        <Badge text="人员" tone="neutral"  />
                         <Text size="small" type="secondary">{`${userMembers.length} 人`}</Text>
                       </div>
                       {groupByRole(userMembers).map((roleGroup) => (
@@ -280,7 +280,7 @@ export function ProjectDetailDialog(props: {
                   {botMembers.length > 0 ? (
                     <div data-testid="project-member-category-bot" className="project-member-avatar-block">
                       <div className="project-member-group-heading">
-                        <Tag text="Bot" color="info" />
+                        <Badge text="Bot" tone="info"  />
                         <Text size="small" type="secondary">{`${botMembers.length} 个`}</Text>
                       </div>
                       <AvatarGroup
@@ -306,7 +306,7 @@ export function ProjectDetailDialog(props: {
                     <Flex key={m.id} gap={10} align="center" wrap>
                       <Text size="small" strong>{m.title ?? m.name ?? m.id}</Text>
                       <Text size="small" type="secondary">{`目标日期：${dayText(m.targetDay ?? m.targetDate ?? m.dueDate)}`}</Text>
-                      {m.lifecycle ? <Tag text={LIFECYCLE_LABELS[m.lifecycle] ?? m.lifecycle} color="info" /> : null}
+                      {m.lifecycle ? <Badge text={LIFECYCLE_LABELS[m.lifecycle] ?? m.lifecycle} tone="info"  /> : null}
                     </Flex>
                   ))}
                 </Flex>

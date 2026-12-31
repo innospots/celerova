@@ -81,4 +81,58 @@ describe('工作台 AI 计划预览接口（纯预览无副作用）', () => {
     const h = getWorkspacePlanHandlersForActor('u-1').handlePlanPreview({ message: '联调' });
     expect(h.status).toBe(200);
   });
+
+  it('stream=true 返回 SSE 流式思考、工具轨迹、正文分片与计划预览帧，且不写任务表', async () => {
+    const db = getDefaultTaskDatabase();
+    const beforeCount = (db.prepare('SELECT COUNT(*) AS c FROM task').get() as { c: number }).c;
+    const admin = 'pactor_demo_session=admin';
+
+    const res = await shellPreview(post({
+      message: '创建发布计划',
+      projectId: 'proj-default',
+      stream: true,
+      model: 'plan-deep',
+      contexts: [{ id: 't1', label: '回归测试' }],
+    }, admin));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    expect(res.body).toBeTruthy();
+
+    const raw = await res.text();
+    const frames = raw
+      .split('\n')
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => JSON.parse(line.slice(5).trim()) as Record<string, unknown>);
+    const types = frames.map((f) => f.type);
+    expect(types[0]).toBe('message.start');
+    expect(types[types.length - 1]).toBe('message.end');
+    expect(types).toContain('thinking.delta');
+    expect(types).toContain('tool.start');
+    expect(types).toContain('tool.result');
+    expect(types).toContain('plan.preview');
+
+    const thinking = frames.filter((f) => f.type === 'thinking.delta').map((f) => String(f.delta)).join('');
+    expect(thinking).toContain('深度推演');
+    expect(thinking).toContain('回归测试');
+
+    const text = frames.filter((f) => f.type === 'text.delta').map((f) => String(f.delta)).join('');
+    expect(text).toContain('需求 → 开发 → 测试');
+    expect(text).toContain('预览确认前不会改动中间工作区');
+
+    const planFrame = frames.find((f) => f.type === 'plan.preview') as { plan: { items: unknown[] } };
+    expect(planFrame.plan.items).toHaveLength(3);
+
+    expect((db.prepare('SELECT COUNT(*) AS c FROM task').get() as { c: number }).c).toBe(beforeCount);
+
+    const unauth = await shellPreview(post({ message: '发布计划', stream: true }));
+    expect(unauth.status).toBe(401);
+    expect(unauth.headers.get('content-type')).toContain('application/json');
+
+    const rootRes = await rootPreview(post({ message: '创建发布计划', projectId: 'proj-default', stream: true }, admin));
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.headers.get('content-type')).toContain('text/event-stream');
+    const rootRaw = await rootRes.text();
+    expect(rootRaw).toContain('plan.preview');
+  });
 });

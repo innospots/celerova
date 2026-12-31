@@ -1,10 +1,10 @@
 'use client';
 
 import { SlotOutlet, type SlotComponentRegistryLike } from '@pactor-app/blocks';
-import { Markdown } from '@pactor-app/ui/components';
 import {
   Badge,
   Button,
+  Markdown,
   Card,
   DatePicker,
   Empty,
@@ -15,7 +15,6 @@ import {
   Select,
   Separator,
   Statistic,
-  Tag,
   Text,
   Textarea,
 } from '@pactor-app/ui/components';
@@ -54,14 +53,14 @@ const STATUS_LABELS: Record<string, string> = {
   canceled: '已取消',
 };
 
-const STATUS_TAG_COLOR: Record<string, 'default' | 'info' | 'warning' | 'success' | 'error'> = {
-  todo: 'default',
+const STATUS_TAG_COLOR: Record<string, 'neutral' | 'info' | 'warning' | 'success' | 'danger'> = {
+  todo: 'neutral',
   active: 'info',
   waiting: 'warning',
   review: 'warning',
-  blocked: 'error',
+  blocked: 'danger',
   done: 'success',
-  canceled: 'default',
+  canceled: 'neutral',
 };
 
 const PRIORITY_LABELS: Record<string, string> = {
@@ -563,7 +562,7 @@ export function TaskDetailPage(props: {
           <Card>
             <Empty title="无法打开任务详情" description={error} />
             <div style={{ marginTop: 12 }}>
-              <Button text="返回项目" variant="text" size="small" className="btn-quiet" onClick={() => navigate('/projects')} />
+              <Button text="返回项目" icon="arrow-left" variant="text" size="small" className="btn-quiet" onClick={() => navigate('/projects')} />
             </div>
           </Card>
         )}
@@ -593,7 +592,7 @@ export function TaskDetailPage(props: {
                 }}
               />
               <span data-testid="task-detail-core-status">
-                <Tag text={coreStatusLabel} color={STATUS_TAG_COLOR[task.statusCategory] ?? 'default'} />
+                <Badge text={coreStatusLabel} tone={STATUS_TAG_COLOR[task.statusCategory] ?? 'neutral'}  />
               </span>
             </div>
 
@@ -633,7 +632,7 @@ export function TaskDetailPage(props: {
               ) : (
                 <div style={{ display: 'flex', gap: 4 }}>
                   <Button text="取消" size="small" variant="text" onClick={() => setPropsEditing(false)} />
-                  <Button text="保存属性" size="small" variant="primary" loading={busy} onClick={() => void saveProperties()} />
+                  <Button text="保存属性" icon="save" size="small" variant="primary" loading={busy} onClick={() => void saveProperties()} />
                 </div>
               )}
             </div>
@@ -728,7 +727,7 @@ export function TaskDetailPage(props: {
                   {activeRun ? `当前执行：${activeRun.botName ?? activeRun.agentProfileId} · ${RUN_STATUS_LABELS[activeRun.status] ?? activeRun.status}` : `开始于 ${formatTime(task.startDate ?? task.createdAt)}`}
                 </Text>
               </div>
-              <Tag text={activeRun ? RUN_STATUS_LABELS[activeRun.status] ?? activeRun.status : coreStatusLabel} color={activeRun ? 'info' : (STATUS_TAG_COLOR[task.statusCategory] ?? 'default')} />
+              <Badge text={activeRun ? RUN_STATUS_LABELS[activeRun.status] ?? activeRun.status : coreStatusLabel} tone={activeRun ? 'info' : (STATUS_TAG_COLOR[task.statusCategory] ?? 'neutral')}  />
             </div>
             <Progress value={progressPct} className="ledger-progress-blue" />
 
@@ -740,7 +739,7 @@ export function TaskDetailPage(props: {
                 ) : (
                   <div style={{ display: 'flex', gap: 4 }}>
                     <Button text="取消" size="small" variant="text" onClick={() => setGoalEditing(false)} />
-                    <Button text="保存目标" size="small" variant="primary" loading={busy} onClick={() => void saveGoal()} />
+                    <Button text="保存目标" icon="save" size="small" variant="primary" loading={busy} onClick={() => void saveGoal()} />
                   </div>
                 )}
               </div>
@@ -861,7 +860,7 @@ export function TaskDetailPage(props: {
             <Text strong size="small">权限与审核状态</Text>
             <div className="td-row-between">
               <Text size="small" type="secondary">当前编辑权限</Text>
-              <Tag text={readOnly ? '只读' : '可编辑'} color={readOnly ? 'default' : 'success'} />
+              <Badge text={readOnly ? '只读' : '可编辑'} tone={readOnly ? 'neutral' : 'success'}  />
             </div>
             <div className="td-row-between">
               <Text size="small" type="secondary">最新审核</Text>

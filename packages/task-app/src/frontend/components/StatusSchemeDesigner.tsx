@@ -1,7 +1,7 @@
 'use client';
 
-import { Button, Checkbox, HoverCard, Icon, Input, Message, Select, Switch, Tag, Text } from '@pactor-app/ui/components';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
+import { Badge, Button, Checkbox, HoverCard, Icon, Input, Message, Popconfirm, Select, Switch, Text } from '@pactor-app/ui/components';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, IconButton } from '@pactor-app/ui/ui';
 import { useMemo, useState, type ReactNode } from 'react';
 
 interface StatusSchemeCategoryOption {
@@ -107,6 +107,19 @@ function appendStatus(draft: StatusSchemeDraft, category: string): StatusSchemeD
   };
 }
 
+function removeStatus(draft: StatusSchemeDraft, id: string): StatusSchemeDraft {
+  const nextDisabledMap: Record<string, string> = {};
+  for (const [fromId, targetId] of Object.entries(draft.disabledMap ?? {})) {
+    if (fromId !== id && targetId !== id) nextDisabledMap[fromId] = targetId;
+  }
+  return {
+    ...draft,
+    statuses: draft.statuses.filter((s) => s.id !== id),
+    transitions: draft.transitions.filter((tr) => tr.from !== id && tr.to !== id),
+    disabledMap: nextDisabledMap,
+  };
+}
+
 function toggleTransition(draft: StatusSchemeDraft, from: string, to: string): StatusSchemeDraft {
   const exists = draft.transitions.some((tr) => tr.from === from && tr.to === to && tr.enabled !== false);
   if (exists) {
@@ -136,6 +149,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
   const [saving, setSaving] = useState(false);
   const [saveIssues, setSaveIssues] = useState<string[]>([]);
   const [saveNotice, setSaveNotice] = useState('');
+  const [guardError, setGuardError] = useState<{ seq: number; text: string } | null>(null);
 
   const commit = (next: StatusSchemeDraft) => {
     if (props.value === undefined) setInnerDraft(next);
@@ -205,6 +219,62 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
   const enabledTransitionCount = draft.transitions.filter((tr) => tr.enabled !== false).length;
   const dotColor = (token?: string) => STATUS_DOT_COLORS[token ?? 'gray'] ?? STATUS_DOT_COLORS.gray;
 
+  const showGuardError = (text: string) => {
+    setGuardError((prev) => ({ seq: (prev?.seq ?? 0) + 1, text }));
+  };
+
+  const renderDeleteControl = (s: StatusSchemeEntry) => {
+    if (s.id === draft.defaultStatus) {
+      return (
+        <IconButton
+          icon={<Icon name="trash" size={13} />}
+          label={`删除状态 ${s.name || s.id}`}
+          tooltip="默认初始状态不可直接删除"
+          variant="ghost"
+          size="icon-xs"
+          className="scheme-order-icon-btn scheme-delete-icon-btn"
+          onClick={() => showGuardError('默认初始状态不可直接删除，请先将其他状态设为「初始」后再删除')}
+        />
+      );
+    }
+    if (draft.statuses.length <= 1) {
+      return (
+        <IconButton
+          icon={<Icon name="trash" size={13} />}
+          label={`删除状态 ${s.name || s.id}`}
+          tooltip="至少保留一个状态"
+          variant="ghost"
+          size="icon-xs"
+          className="scheme-order-icon-btn scheme-delete-icon-btn"
+          onClick={() => showGuardError('状态方案至少保留一个状态，不可全部删除')}
+        />
+      );
+    }
+    const relatedCount = draft.transitions.filter((tr) => tr.from === s.id || tr.to === s.id).length;
+    return (
+      <Popconfirm
+        title={`确认删除状态「${s.name || s.id}」？`}
+        description={relatedCount > 0 ? `删除后将一并移除 ${relatedCount} 条与该状态相关的流转规则，已删除状态不可恢复。` : '删除后不可恢复，仅移除该状态定义。'}
+        confirmText="删除"
+        cancelText="取消"
+        danger
+        onConfirm={() => {
+          setGuardError(null);
+          commit(removeStatus(draft, s.id));
+        }}
+      >
+        <IconButton
+          icon={<Icon name="trash" size={13} />}
+          label={`删除状态 ${s.name || s.id}`}
+          tooltip="删除状态"
+          variant="ghost"
+          size="icon-xs"
+          className="scheme-order-icon-btn scheme-delete-icon-btn"
+        />
+      </Popconfirm>
+    );
+  };
+
   return (
     <section data-status-scheme-designer="true" className={`ledger-soft-panel scheme-pactor-panel ${props.className ?? ''}`} aria-label="状态方案设计器">
       <div className="scheme-pactor-head">
@@ -213,11 +283,11 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
           <Text size="small" type="secondary">配置任务状态定义与允许的状态流转关系</Text>
         </div>
         <div className="scheme-head-actions">
-          <Tag text={`${draft.statuses.length} 个状态`} color="default" />
-          <Tag text={`${enabledTransitionCount} 条流转`} color="default" />
+          <Badge text={`${draft.statuses.length} 个状态`} tone="neutral"  />
+          <Badge text={`${enabledTransitionCount} 条流转`} tone="neutral"  />
           {!readOnly ? (
             <span data-save-status-scheme>
-              <Button text="保存方案" variant="primary" size="small" loading={saving} onClick={() => void handleSave()} />
+              <Button text="保存方案" icon="save" variant="primary" size="small" className="scheme-save-btn" loading={saving} onClick={() => void handleSave()} />
             </span>
           ) : null}
         </div>
@@ -234,6 +304,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
               <span data-add-status>
                 <Button
                   text="添加状态"
+                  icon="plus"
                   size="small"
                   variant="text"
                   className="btn-quiet"
@@ -245,7 +316,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
 
           <div className="scheme-status-list">
             {draft.statuses.map((s, index) => (
-              <div key={s.id} data-status-row={s.id} className={`scheme-status-card${s.enabled === false ? ' is-disabled' : ''}`}>
+              <div key={s.id} data-status-row={s.id} className={`scheme-status-item${s.enabled === false ? ' is-disabled' : ''}`}>
                 <div className="scheme-status-main">
                   <span className="scheme-color-dot" style={{ background: dotColor(s.colorToken) }} aria-hidden="true" />
                   <Input
@@ -255,32 +326,46 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                     disabled={readOnly}
                     onChange={(v) => commit(patchStatus(draft, s.id, { name: v }))}
                   />
-                  {!readOnly ? (
-                    <div className="scheme-order-btns">
-                      <Button
-                        icon="arrow-up"
-                        text="上移"
-                        size="small"
-                        variant="text"
-                        className="scheme-order-btn"
-                        disabled={index === 0}
-                        onClick={() => commit(moveStatus(draft, s.id, index - 1))}
+                  <div className="scheme-main-tail">
+                    {!readOnly ? (
+                      <div className="scheme-order-btns">
+                        <IconButton
+                          icon={<Icon name="chevron-up" size={14} />}
+                          label={`上移 ${s.name || s.id}`}
+                          tooltip="上移"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="scheme-order-icon-btn"
+                          disabled={index === 0}
+                          onClick={() => commit(moveStatus(draft, s.id, index - 1))}
+                        />
+                        <IconButton
+                          icon={<Icon name="chevron-down" size={14} />}
+                          label={`下移 ${s.name || s.id}`}
+                          tooltip="下移"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="scheme-order-icon-btn"
+                          disabled={index === draft.statuses.length - 1}
+                          onClick={() => commit(moveStatus(draft, s.id, index + 1))}
+                        />
+                        {renderDeleteControl(s)}
+                      </div>
+                    ) : null}
+                    <span className="scheme-enable-switch" title="启用该状态">
+                      <span className="scheme-enable-label">启用</span>
+                      <Switch
+                        aria-label={`启用状态-${s.id}`}
+                        value={s.enabled !== false}
+                        disabled={readOnly}
+                        onChange={(checked: boolean) => commit(patchStatus(draft, s.id, { enabled: checked }))}
                       />
-                      <Button
-                        icon="arrow-down"
-                        text="下移"
-                        size="small"
-                        variant="text"
-                        className="scheme-order-btn"
-                        disabled={index === draft.statuses.length - 1}
-                        onClick={() => commit(moveStatus(draft, s.id, index + 1))}
-                      />
-                    </div>
-                  ) : null}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="scheme-select-row">
-                  <label className="scheme-inline-select" htmlFor={`status-color-${s.id}`}>
+                <div className="scheme-select-row scheme-select-inline">
+                  <label className="scheme-inline-field" htmlFor={`status-color-${s.id}`}>
                     <span>颜色</span>
                     <Select
                       id={`status-color-${s.id}`}
@@ -292,7 +377,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                       onChange={(v) => commit(patchStatus(draft, s.id, { colorToken: String(v) }))}
                     />
                   </label>
-                  <label className="scheme-inline-select" htmlFor={`status-category-${s.id}`}>
+                  <label className="scheme-inline-field" htmlFor={`status-category-${s.id}`}>
                     <span>类别</span>
                     <Select
                       id={`status-category-${s.id}`}
@@ -321,17 +406,12 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                     disabled={readOnly}
                     onChange={(checked) => commit(patchStatus(draft, s.id, { terminal: checked }))}
                   />
-                  <Checkbox
-                    label="启用"
-                    value={s.enabled !== false}
-                    disabled={readOnly}
-                    onChange={(checked) => commit(patchStatus(draft, s.id, { enabled: checked }))}
-                  />
+                  {s.enabled === false ? <Badge text="已停用" tone="neutral" /> : null}
                 </div>
 
                 {s.enabled === false ? (
-                  <label className="scheme-inline-select" htmlFor={`status-disabled-map-${s.id}`}>
-                    <span>停用映射</span>
+                  <label className="scheme-mini-field" htmlFor={`status-disabled-map-${s.id}`}>
+                    <span>停用后存量任务映射到</span>
                     <Select
                       id={`status-disabled-map-${s.id}`}
                       size="small"
@@ -373,20 +453,25 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
               <span className="scheme-bar-caption">起点为行，终点为列</span>
             </div>
             <span data-graph-preview-toggle>
-              <Button text="预览流转图" size="small" variant="text" className="btn-quiet" onClick={() => setShowGraph(true)} />
+              <Button text="预览流转图" icon="git-branch" size="small" variant="text" className="btn-quiet" onClick={() => setShowGraph(true)} />
             </span>
           </div>
 
-          <div className="scheme-table-wrap">
+          <div className="scheme-table-wrap scheme-matrix-wrap">
             <table className="scheme-matrix-table scheme-matrix-clean">
+              <colgroup>
+                <col className="scheme-matrix-row-col" />
+                {draft.statuses.map((s) => <col key={`col-${s.id}`} />)}
+              </colgroup>
               <thead>
                 <tr>
-                  <th>起点 / 终点</th>
+                  <th scope="col">起点 / 终点</th>
                   {draft.statuses.map((s) => (
-                    <th key={`head-${s.id}`}>
+                    <th scope="col" key={`head-${s.id}`}>
                       <span className="scheme-th-inner">
                         <span className="scheme-color-dot" style={{ background: dotColor(s.colorToken) }} aria-hidden="true" />
-                        <span>{s.name || s.id}</span>
+                        <span className="scheme-th-name">{s.name || s.id}</span>
+                        {draft.defaultStatus === s.id ? <Badge text="初始" tone="info" /> : null}
                       </span>
                     </th>
                   ))}
@@ -395,19 +480,27 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
               <tbody>
                 {draft.statuses.map((from) => (
                   <tr key={`row-${from.id}`}>
-                    <th>
+                    <th scope="row">
                       <span className="scheme-th-inner">
                         <span className="scheme-color-dot" style={{ background: dotColor(from.colorToken) }} aria-hidden="true" />
-                        <span>{from.name || from.id}</span>
+                        <span className="scheme-th-name">{from.name || from.id}</span>
                       </span>
                     </th>
                     {draft.statuses.map((to) => {
+                      if (from.id === to.id) {
+                        return (
+                          <td key={`${from.id}-${to.id}`} className="scheme-diag-td">
+                            <span data-transition-cell={`${from.id}->${to.id}`} className="scheme-diag-dash">—</span>
+                          </td>
+                        );
+                      }
                       const tr = draft.transitions.find((x) => x.from === from.id && x.to === to.id);
                       const enabled = tr !== undefined && tr.enabled !== false;
+                      const hasRule = Boolean(tr?.confirmMessage?.trim() || tr?.requiredCondition);
                       return (
                         <td key={`${from.id}-${to.id}`}>
-                          <div className="scheme-cell-stack">
-                            <span data-transition-cell={`${from.id}->${to.id}`}>
+                          <div className="scheme-cell-inline">
+                            <span data-transition-cell={`${from.id}->${to.id}`} className="scheme-switch-slot">
                               <Switch
                                 aria-label={`${from.name || from.id} 到 ${to.name || to.id} 流转`}
                                 value={enabled}
@@ -415,7 +508,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                                 onChange={() => commit(toggleTransition(draft, from.id, to.id))}
                               />
                             </span>
-                            <span data-transition-rule={`${from.id}->${to.id}`}>
+                            <span data-transition-rule={`${from.id}->${to.id}`} className="scheme-rule-slot">
                               <HoverCard
                                 side="right"
                                 align="start"
@@ -424,7 +517,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                                   <div className="hc-body" data-testid={`rule-hover-${from.id}-${to.id}`}>
                                     <div className="hc-head">
                                       <strong className="hc-title">流转规则预览</strong>
-                                      <Tag text={enabled ? '已启用' : '未启用'} color={enabled ? 'success' : 'default'} />
+                                      <Badge text={enabled ? '已启用' : '未启用'} tone={enabled ? 'success' : 'neutral'}  />
                                     </div>
                                     <div className="hc-meta">{`${from.name || from.id} 至 ${to.name || to.id}`}</div>
                                     <div className="hc-kv">
@@ -441,8 +534,9 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                               >
                                 <Button
                                   text="规则"
-                                  variant="link"
-                                  className="scheme-rule-link"
+                                  variant="text"
+                                  size="small"
+                                  className={`scheme-rule-btn${hasRule ? ' scheme-rule-btn-set' : ''}${enabled ? '' : ' scheme-rule-btn-off'}`}
                                   onClick={() => setSelectedPair({ from: from.id, to: to.id })}
                                 />
                               </HoverCard>
@@ -456,9 +550,16 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
               </tbody>
             </table>
           </div>
-          <Text size="small" type="secondary" className="scheme-legend-text">开关控制是否允许从起点状态直接流转到终点状态；点击「规则」可设置二次确认文案。</Text>
+          <Text size="small" type="secondary" className="scheme-legend-text">开启开关允许从起点直接流转到终点；点击「规则」配置二次确认文案与前置条件，悬停可预览规则。</Text>
+          {analysis.defaultStatusValid && analysis.unreachableIds.length === 0 && analysis.deadEndIds.length === 0 ? (
+            <div className="scheme-health-ok">
+              <Icon name="check" size={14} />
+              <span>静态检查通过：默认状态有效，启用状态均可从初始状态到达，无未设终结的死胡同</span>
+            </div>
+          ) : null}
 
           {saveIssues.length > 0 ? <Message content={saveIssues.join('；')} variant="error" /> : null}
+          {guardError ? <Message key={guardError.seq} content={guardError.text} variant="error" /> : null}
           {saveNotice ? <Message content={saveNotice} variant="success" /> : null}
         </div>
       </div>
@@ -475,13 +576,12 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
           {selectedPair ? (
             <div className="label-dialog-form" data-transition-editor="true">
               <div className="scheme-dialog-summary">
-                <Tag text={draft.statuses.find((s) => s.id === selectedPair.from)?.name ?? selectedPair.from} color="default" />
+                <Badge text={draft.statuses.find((s) => s.id === selectedPair.from)?.name ?? selectedPair.from} tone="neutral"  />
                 <Icon name="arrow-right" size={14} />
-                <Tag text={draft.statuses.find((s) => s.id === selectedPair.to)?.name ?? selectedPair.to} color="info" />
-                <Tag
-                  text={selectedTransition && selectedTransition.enabled !== false ? '流转已启用' : '流转未启用'}
-                  color={selectedTransition && selectedTransition.enabled !== false ? 'success' : 'default'}
-                />
+                <Badge text={draft.statuses.find((s) => s.id === selectedPair.to)?.name ?? selectedPair.to} tone="info"  />
+                <Badge
+                  text={selectedTransition && selectedTransition.enabled !== false ? '流转已启用' : '流转未启用'} tone={selectedTransition && selectedTransition.enabled !== false ? 'success' : 'neutral'}
+                 />
               </div>
               <div className="ms-field">
                 <label className="ms-label" htmlFor="rule-confirm-input">确认提示语</label>
@@ -556,8 +656,8 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                       <div className="graph-source-node">
                         <span className="scheme-color-dot" style={{ background: dotColor(from.colorToken) }} aria-hidden="true" />
                         <strong>{from.name || from.id}</strong>
-                        {draft.defaultStatus === from.id ? <Tag text="初始" color="info" /> : null}
-                        {from.terminal ? <Tag text="终结" color="default" /> : null}
+                        {draft.defaultStatus === from.id ? <Badge text="初始" tone="info"  /> : null}
+                        {from.terminal ? <Badge text="终结" tone="neutral"  /> : null}
                       </div>
                       <Icon name="arrow-right" size={16} />
                       <div className="graph-target-list">
@@ -565,7 +665,7 @@ export function StatusSchemeDesigner(props: StatusSchemeDesignerProps) {
                           <div key={`flow-${from.id}-${target.id}`} className="graph-target-node">
                             <span className="scheme-color-dot" style={{ background: dotColor(target.colorToken) }} aria-hidden="true" />
                             <span>{target.name || target.id}</span>
-                            {confirm ? <Tag text="含确认" color="default" /> : null}
+                            {confirm ? <Badge text="含确认" tone="neutral"  /> : null}
                           </div>
                         ))}
                       </div>

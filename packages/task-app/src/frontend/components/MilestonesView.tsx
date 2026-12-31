@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Checkbox, DatePicker, Empty, Input, Message, Popconfirm, Segmented, Select, Statistic, Tag, Text, Textarea } from '@pactor-app/ui/components';
+import { Badge, Button, Checkbox, DatePicker, Empty, Input, Message, Popconfirm, Segmented, Select, Statistic, Text, Textarea } from '@pactor-app/ui/components';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@pactor-app/ui/ui';
 import { DataTable, type DataTableColumn, type DataTableRow, type DataTableTagTone } from '@pactor-pro/components';
 
@@ -33,29 +33,29 @@ const HEALTH_BADGE_VARIANT: Record<string, string> = {
   blocked: 'destructive',
 };
 
-const HEALTH_TAG_COLORS: Record<string, 'success' | 'warning' | 'error' | 'default'> = {
+const HEALTH_TAG_COLORS: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
   normal: 'success',
   risk: 'warning',
-  overdue: 'error',
-  blocked: 'error',
+  overdue: 'danger',
+  blocked: 'danger',
 };
 
-const LIFECYCLE_TAG_COLORS: Record<string, 'info' | 'warning' | 'success' | 'default' | 'error'> = {
-  not_started: 'default',
+const LIFECYCLE_TAG_COLORS: Record<string, 'info' | 'warning' | 'success' | 'neutral' | 'danger'> = {
+  not_started: 'neutral',
   active: 'info',
   pending_acceptance: 'warning',
   achieved: 'success',
-  canceled: 'default',
+  canceled: 'neutral',
 };
 
-const TASK_STATUS_TAG_COLORS: Record<string, 'info' | 'warning' | 'success' | 'error' | 'default'> = {
-  todo: 'default',
+const TASK_STATUS_TAG_COLORS: Record<string, 'info' | 'warning' | 'success' | 'danger' | 'neutral'> = {
+  todo: 'neutral',
   active: 'info',
   waiting: 'warning',
   review: 'warning',
-  blocked: 'error',
+  blocked: 'danger',
   done: 'success',
-  canceled: 'default',
+  canceled: 'neutral',
 };
 
 function formatHealthReason(raw: string): string {
@@ -590,7 +590,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
       <header data-testid="milestones-header" className="ledger-page-head app-sticky-head">
         <h1 className="ledger-page-title">里程碑</h1>
         <span data-testid="open-create-milestone">
-          <Button text="新建里程碑" variant="primary" size="small" onClick={() => setCreateOpen((v) => !v)} />
+          <Button text="新建里程碑" icon="plus" variant="primary" size="small" onClick={() => setCreateOpen((v) => !v)} />
         </span>
       </header>
 
@@ -702,7 +702,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
           </div>
           <div className="milestone-drawer-footer">
             <Button text="取消" size="middle" onClick={() => setCreateOpen(false)} />
-            <Button text="创建里程碑" size="middle" variant="primary" disabled={!cTitle.trim()} onClick={() => void handleCreate()} />
+            <Button text="创建里程碑" icon="plus" size="middle" variant="primary" disabled={!cTitle.trim()} onClick={() => void handleCreate()} />
           </div>
         </DrawerContent>
       </Drawer>
@@ -724,8 +724,8 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
               <div className="milestone-drawer-title-row">
                 <DrawerTitle className="ms-detail-title">{selected.title}</DrawerTitle>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Tag text={LIFECYCLE_LABELS[selected.lifecycle] ?? selected.lifecycle} color={LIFECYCLE_TAG_COLORS[selected.lifecycle] ?? 'default'} />
-                  <Tag text={`健康度：${HEALTH_LABELS[selected.health.level] ?? selected.health.level}`} color={HEALTH_TAG_COLORS[selected.health.level] ?? 'default'} />
+                  <Badge text={LIFECYCLE_LABELS[selected.lifecycle] ?? selected.lifecycle} tone={LIFECYCLE_TAG_COLORS[selected.lifecycle] ?? 'neutral'}  />
+                  <Badge text={`健康度：${HEALTH_LABELS[selected.health.level] ?? selected.health.level}`} tone={HEALTH_TAG_COLORS[selected.health.level] ?? 'neutral'}  />
                 </div>
               </div>
             </DrawerHeader>
@@ -738,12 +738,13 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                   <div className="ms-detail-action-bar">
                     <div className="ms-action-group">
                       {nextTransitions(selected.lifecycle).map((t) => (
-                        <Button key={t.next} text={t.label} size="small" variant={t.next === 'achieved' ? 'primary' : 'text'} className={t.next === 'achieved' ? undefined : 'btn-quiet'} onClick={() => void runLifecycleChange(t.next)} />
+                        <Button key={t.next} text={t.label} icon={t.next === 'achieved' ? 'check' : undefined} size="small" variant={t.next === 'achieved' ? 'primary' : 'text'} className={t.next === 'achieved' ? undefined : 'btn-quiet'} onClick={() => void runLifecycleChange(t.next)} />
                       ))}
                     </div>
                     <div className="ms-action-group">
                       <Button
                         text="编辑信息"
+                        icon="pencil"
                         size="small"
                         variant="text"
                         className="btn-quiet"
@@ -761,7 +762,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                         danger
                         onConfirm={() => void handleArchive(selected)}
                       >
-                        <Button text="归档" size="small" variant="text" danger className="btn-quiet btn-quiet-danger" />
+                        <Button text="归档" icon="archive" size="small" variant="text" danger className="btn-quiet btn-quiet-danger" />
                       </Popconfirm>
                     </div>
                   </div>
@@ -785,8 +786,8 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                       </div>
                     </div>
                     <div className="ms-edit-actions">
-                      <Button text="取消编辑" size="middle" variant="text" onClick={() => setEditOpen(false)} />
-                      <Button text="保存里程碑修改" size="middle" variant="primary" disabled={!editTitle.trim()} onClick={() => void handleSaveEdit()} />
+                      <Button text="取消编辑" size="middle" variant="text" className="btn-quiet btn-quiet-md" onClick={() => setEditOpen(false)} />
+                      <Button text="保存里程碑修改" icon="save" size="middle" variant="primary" disabled={!editTitle.trim()} onClick={() => void handleSaveEdit()} />
                     </div>
                   </div>
                 )}
@@ -794,7 +795,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                 <section className="ms-detail-section" aria-label="目标与验收">
                   <div className="ms-section-head">
                     <h3 className="ms-section-title">目标与验收</h3>
-                    <Tag text={`验收版本 v${selected.acceptanceVersion ?? 1}`} color="default" />
+                    <Badge text={`验收版本 v${selected.acceptanceVersion ?? 1}`} tone="neutral"  />
                   </div>
 
                   <div className="ms-detail-stat-grid">
@@ -814,7 +815,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
 
                   {selected.health.reasons.length > 0 ? (
                     <div className="ms-health-strip">
-                      <Tag text="健康提示" color="warning" />
+                      <Badge text="健康提示" tone="warning"  />
                       <span>{selected.health.reasons.map(formatHealthReason).join('；')}</span>
                     </div>
                   ) : null}
@@ -830,7 +831,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                       <span className="ms-kv-label">目标日期</span>
                       <div className="ms-kv-val ms-kv-inline">
                         <span>{selected.targetDay ?? '未设置'}</span>
-                        {selected.health.isTargetOverdue ? <Tag text="已逾期" color="error" /> : null}
+                        {selected.health.isTargetOverdue ? <Badge text="已逾期" tone="danger"  /> : null}
                       </div>
                     </div>
                     <div className="ms-kv-row">
@@ -853,7 +854,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                 <section className="ms-detail-section" aria-label="关联任务列表">
                   <div className="ms-section-head">
                     <h3 className="ms-section-title">关联任务</h3>
-                    <Tag text={`当前筛选 ${displayTasks.length} 项`} color="default" />
+                    <Badge text={`当前筛选 ${displayTasks.length} 项`} tone="neutral"  />
                   </div>
 
                   <div className="ms-seg-scroll">
@@ -882,10 +883,10 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                             <div className="ms-task-head-text">
                               <strong className="ms-task-title">{t.title}</strong>
                               <div className="ms-task-tags">
-                                <Tag text={CATEGORY_LABELS[t.statusCategory] ?? t.statusCategory} color={TASK_STATUS_TAG_COLORS[t.statusCategory] ?? 'default'} />
-                                {t.milestoneLink?.relationRole === 'primary' ? <Tag text="主归属" color="info" /> : null}
-                                {t.milestoneLink && !t.milestoneLink.required ? <Tag text="可选" color="default" /> : null}
-                                {t.milestoneLink?.exempted ? <Tag text="已豁免" color="default" /> : null}
+                                <Badge text={CATEGORY_LABELS[t.statusCategory] ?? t.statusCategory} tone={TASK_STATUS_TAG_COLORS[t.statusCategory] ?? 'neutral'}  />
+                                {t.milestoneLink?.relationRole === 'primary' ? <Badge text="主归属" tone="info"  /> : null}
+                                {t.milestoneLink && !t.milestoneLink.required ? <Badge text="可选" tone="neutral"  /> : null}
+                                {t.milestoneLink?.exempted ? <Badge text="已豁免" tone="neutral"  /> : null}
                               </div>
                             </div>
                             {!selected.archivedAt && selected.lifecycle !== 'achieved' && (
@@ -919,7 +920,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                               <div className="ms-exempt-input">
                                 <Input ariaLabel={`豁免原因 ${t.title}`} size="small" value={exemptReason} placeholder="填写豁免原因" onChange={setExemptReason} />
                               </div>
-                              <Button text="确认豁免" variant="primary" size="small" onClick={() => { void handleLinkPatch(t.id, { exempted: true, exemptReason }).then(() => setExemptTargetId(null)); }} />
+                              <Button text="确认豁免" icon="check" variant="primary" size="small" onClick={() => { void handleLinkPatch(t.id, { exempted: true, exemptReason }).then(() => setExemptTargetId(null)); }} />
                             </div>
                           )}
                         </div>
@@ -940,7 +941,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                         <div className="milestone-quick-input">
                           <Input ariaLabel="里程碑内新建任务标题" value={quickTitle} placeholder="输入新任务标题，创建后加入本里程碑" onChange={setQuickTitle} size="middle" onSearch={() => void handleQuickCreate()} />
                         </div>
-                        <Button text="快速创建并加入" variant="primary" size="small" onClick={() => void handleQuickCreate()} />
+                        <Button text="快速创建并加入" icon="plus" variant="primary" size="small" onClick={() => void handleQuickCreate()} />
                       </div>
                     </div>
 
@@ -951,7 +952,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
                         <span className="ms-label">从项目已有任务加入</span>
                         <div className="ms-add-sub-actions">
                           <Checkbox label="设为主归属" value={addPrimary} onChange={setAddPrimary} />
-                          <Button text="加入选中任务" size="small" disabled={checkedCandidates.length === 0} onClick={() => void handleAddSelectedCandidates()} />
+                          <Button text="加入选中任务" icon="check" size="small" disabled={checkedCandidates.length === 0} onClick={() => void handleAddSelectedCandidates()} />
                         </div>
                       </div>
                       {candidates.length === 0 ? (

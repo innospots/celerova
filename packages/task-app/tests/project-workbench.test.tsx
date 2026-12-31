@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ProjectWorkbench } from '../src/frontend/components/ProjectWorkbench';
+import { resetChatSessionStorageForTests } from '../src/frontend/chat-session-store';
 
 beforeAll(() => {
   (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
@@ -14,6 +15,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  resetChatSessionStorageForTests();
   window.history.replaceState({}, '', '/');
 });
 
@@ -184,7 +186,7 @@ describe('ProjectWorkbench（项目多视图工作台）', () => {
     expect(within(switcher).getByRole('radio', { name: '泳道' }).getAttribute('aria-checked')).toBe('true');
 
     const toolbar = screen.getByTestId('project-toolbar');
-    for (const name of ['+ 新建', '筛选', '布局', '保存视图']) {
+    for (const name of ['新建', '筛选', '布局', '保存视图']) {
       expect(within(toolbar).getByRole('button', { name })).toBeTruthy();
     }
     expect(within(toolbar).queryByRole('button', { name: '分组' })).toBeNull();
@@ -410,7 +412,7 @@ describe('ProjectWorkbench（项目多视图工作台）', () => {
       expect(texts[0]).not.toContain('项目计划（评审稿）');
     });
 
-    fireEvent.click(within(screen.getByTestId('project-toolbar')).getByRole('button', { name: '+ 新建' }));
+    fireEvent.click(within(screen.getByTestId('project-toolbar')).getByRole('button', { name: '新建' }));
     const createDialog = await screen.findByTestId('project-create-dialog');
     expect(createDialog.getAttribute('data-slot')).toBe('dialog-content');
     const quickInput = within(createDialog).getByLabelText('项目内快捷新建');

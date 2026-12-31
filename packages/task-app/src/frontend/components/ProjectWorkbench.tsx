@@ -6,12 +6,16 @@ import {
   taskToKanbanCard,
   type FilterAstNode,
 } from '@celerova/task-core';
-import { Chat, ChatServicesProvider, type ChatEvent, type ChatServices } from '@pactor-app/chat';
+import { buildPlanContextSources, type PlanChatResultData } from '../plan-chat';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
+import { PlanChatPanel } from './PlanChatPanel';
+import { useChatOpenFlag } from '../chat-session-store';
+import type { PlanConfirmInput } from './PlanInlinePreviewCard';
 import { ProjectDetailDialog } from './ProjectDetailDialog';
 import { DataTableDeleteGuard } from './DataTableDeleteGuard';
 import { labelColorTokenToKanbanTone } from './label-colors';
 import {
+  Badge,
   Button,
   Card,
   Empty,
@@ -24,7 +28,6 @@ import {
   Select,
   Separator,
   Statistic,
-  Tag,
   Text,
 } from '@pactor-app/ui/components';
 import { KanbanBoard } from '@pactor-pro/blocks';
@@ -170,13 +173,6 @@ interface MilestoneItem {
   targetDate?: string | null;
 }
 
-interface ActivePlan {
-  title: string;
-  items: Array<{ title: string; estimateDays: number; dependsOn: number | null }>;
-  projectId: string;
-  projectName: string;
-  applied: boolean;
-}
 
 function localDay(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -256,7 +252,11 @@ export function ProjectWorkbench(props: {
   });
   const [section, setSection] = useState<ProjectSection>('views');
   const [view, setView] = useState<ProjectViewKey>('swimlane');
-  const [aiOpen, setAiOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useChatOpenFlag('project:aiOpen', false);
+  const projectAiAnchorRef = useRef<HTMLDivElement>(null);
+  const projectLeftRef = useRef<HTMLDivElement>(null);
+  const [aiFixedBox, setAiFixedBox] = useState<{ left: number; width: number } | null>(null);
+  const [leftFixedBox, setLeftFixedBox] = useState<{ left: number; width: number } | null>(null);
   const [compact, setCompact] = useState(false);
 
   const [quickOpen, setQuickOpen] = useState(false);
@@ -271,8 +271,6 @@ export function ProjectWorkbench(props: {
   const [projectNameDraft, setProjectNameDraft] = useState('');
   const [projectVisibilityDraft, setProjectVisibilityDraft] = useState('private');
 
-  const [activePlan, setActivePlan] = useState<ActivePlan | null>(null);
-  const [editingPlan, setEditingPlan] = useState(false);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -348,10 +346,6 @@ export function ProjectWorkbench(props: {
     }
   }, [selectedProject?.id, selectedProject?.name, selectedProject?.visibility]);
 
-  useEffect(() => {
-    setActivePlan(null);
-    setEditingPlan(false);
-  }, [selectedProjectId]);
 
   const navigate = useCallback(
     (to: string) => {
@@ -674,58 +668,78 @@ export function ProjectWorkbench(props: {
     }
   };
 
-  const chatServices = useMemo<ChatServices>(() => ({
-    transport: {
-      async *send(input: { text: string }): AsyncGenerator<ChatEvent> {
-        const res = await fetcher('/api/v1/workspace/plan-preview', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: input.text, projectId: selectedProjectId }),
-        });
-        const data = await parseJson(res);
-        const plan = data.plan as { title?: string; summary?: string; items?: Array<{ title: string; estimateDays: number; dependsOn: number | null }> } | undefined;
-        const blocks: string[] = [];
-        if (data.reply) blocks.push(String(data.reply));
-        if (plan && Array.isArray(plan.items)) {
-          setActivePlan({
-            title: plan.title || '项目计划预览',
-            items: plan.items.map((i) => ({ ...i })),
-            projectId: selectedProjectId ?? targetProjectId,
-            projectName: selectedProjectId ? (projects.find((p) => p.id === selectedProjectId)?.name ?? targetProjectName) : targetProjectName,
-            applied: false,
-          });
-          setEditingPlan(false);
-          if (plan.summary) blocks.push(String(plan.summary));
-          blocks.push(plan.items.map((it, idx) => `${idx + 1}. ${it.title}（${it.estimateDays}天）`).join('\n'));
-        }
-        yield { type: 'message.start', messageId: 'assistant', role: 'assistant' };
-        yield { type: 'text.delta', messageId: 'assistant', delta: blocks.join('\n\n'), format: 'markdown' };
-        yield { type: 'message.end', messageId: 'assistant' };
-      },
-    },
-  }), [fetcher, projects, selectedProjectId, targetProjectId, targetProjectName]);
+  const chatContextSources = useMemo(
+    () => buildPlanContextSources({ projects, tasks, projectId: selectedProjectId }),
+    [projects, tasks, selectedProjectId],
+  );
 
-  const confirmPlan = async () => {
-    if (!activePlan || activePlan.applied || busy) return;
+  useEffect(() => {
+    if (!aiOpen) {
+      setAiFixedBox(null);
+      setLeftFixedBox(null);
+      return;
+    }
+    const update = () => {
+      if (window.innerWidth <= 1080) {
+        setAiFixedBox(null);
+        setLeftFixedBox(null);
+        return;
+      }
+      const leftPanel = projectLeftRef.current;
+      const grid = leftPanel?.parentElement;
+      if (!grid) return;
+      const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ').map((v) => parseFloat(v)).filter((n) => !Number.isNaN(n));
+      if (tracks.length >= 2) {
+        const gridRect = grid.getBoundingClientRect();
+        const cs = getComputedStyle(grid);
+        const padLeft = parseFloat(cs.paddingLeft || '0') || 0;
+        const padRight = parseFloat(cs.paddingRight || '0') || 0;
+        const firstW = tracks[0]!;
+        const lastW = tracks[tracks.length - 1]!;
+        setLeftFixedBox({ left: Math.round((gridRect.left + padLeft) * 10) / 10, width: Math.round(firstW * 10) / 10 });
+        setAiFixedBox({ left: Math.round((gridRect.right - padRight - lastW) * 10) / 10, width: Math.round(lastW * 10) / 10 });
+      }
+    };
+    update();
+    const raf = requestAnimationFrame(update);
+    window.addEventListener('resize', update);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', update);
+    };
+  }, [aiOpen]);
+
+  const resolvePlanMeta = useCallback((data: PlanChatResultData) => {
+    const scope = data.scope;
+    const planProjectId = typeof scope?.projectId === 'string' && scope.projectId ? scope.projectId : (selectedProjectId ?? targetProjectId);
+    const planProjectName =
+      projects.find((p) => p.id === planProjectId)?.name ||
+      (typeof scope?.projectName === 'string' && scope.projectId ? scope.projectName : '') ||
+      (selectedProjectId ? (projects.find((p) => p.id === selectedProjectId)?.name ?? targetProjectName) : targetProjectName);
+    return { projectId: planProjectId, projectName: planProjectName };
+  }, [projects, selectedProjectId, targetProjectId, targetProjectName]);
+
+  const handleConfirmInlinePlan = useCallback(async (payload: PlanConfirmInput): Promise<boolean> => {
     setBusy(true);
     showError(null);
     try {
-      for (const it of activePlan.items.filter((x) => x.title.trim())) {
+      for (const it of payload.items.filter((x) => x.title.trim())) {
         await parseJson(await fetcher('/api/v1/tasks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: it.title.trim(), projectId: activePlan.projectId, typeId: 'Task', estimate: it.estimateDays }),
+          body: JSON.stringify({ title: it.title.trim(), projectId: payload.projectId, typeId: 'Task', estimate: it.estimateDays }),
         }));
       }
       await loadTasks();
-      setActivePlan((prev) => (prev ? { ...prev, applied: true } : null));
       setNotice('计划已确认并创建任务');
+      return true;
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setBusy(false);
     }
-  };
+  }, [fetcher, loadTasks, showError]);
 
   const kanbanPeople: KanbanPerson[] = useMemo(() => members.map((m) => ({ id: m.id, name: m.name })), [members]);
   const kanbanCards = useMemo<KanbanCard[]>(
@@ -850,14 +864,6 @@ export function ProjectWorkbench(props: {
 
   const calendarSources = useMemo(() => [{ id: 'tasks', name: '任务截止日期', color: '#2b7fff' }], []);
 
-  const panelBoxStyle: React.CSSProperties = {
-    background: 'var(--card)',
-    border: '1px solid var(--border)',
-    borderRadius: 'var(--radius, 10px)',
-    boxShadow: 'none',
-    padding: '10px 14px',
-    minWidth: 0,
-  };
 
   const progressSegments = useMemo(
     () => [
@@ -876,7 +882,7 @@ export function ProjectWorkbench(props: {
       ) : (
         scopedMilestones.map((m) => (
           <Flex key={m.id} gap={10} align="center" wrap>
-            <Tag text="里程碑" color="info" />
+            <Badge text="里程碑" tone="info"  />
             <Text strong size="small">{m.name}</Text>
             <Text size="small" type="secondary">{`目标日期：${dayOf(m.dueDate ?? m.targetDate) || '未设置'}`}</Text>
           </Flex>
@@ -927,7 +933,7 @@ export function ProjectWorkbench(props: {
               {visibleRows.slice(0, 6).map((r) => (
                 <Flex key={r.id} gap={10} align="center" wrap>
                   <Button text={r.title} variant="link" size="small" onClick={() => openTaskDetail(r.id)} />
-                  <Tag text={statusLabelOf(r.statusCategory)} color={r.statusCategory === 'blocked' ? 'error' : r.statusCategory === 'review' ? 'warning' : 'default'} />
+                  <Badge text={statusLabelOf(r.statusCategory)} tone={r.statusCategory === 'blocked' ? 'danger' : r.statusCategory === 'review' ? 'warning' : 'neutral'}  />
                   <Text size="small" type="secondary">{`${ownerLabel(r.assigneeId)} · 截止 ${dayOf(r.dueDate) || '—'}`}</Text>
                 </Flex>
               ))}
@@ -1093,19 +1099,35 @@ export function ProjectWorkbench(props: {
               style={{ width: 210 }}
             />
           </Flex>
-          <Flex align="center" gap={4} wrap>
-            <Button text="项目详情" size="small" variant="text" onClick={() => selectedProject && setDetailProjectId(selectedProject.id)} disabled={!selectedProject} />
-            <Button text="成员" size="small" variant={section === 'members' ? 'primary' : 'text'} onClick={() => setSection('members')} />
-            <Button text="进度" size="small" variant={section === 'progress' ? 'primary' : 'text'} onClick={() => setSection('progress')} />
-            <Button text="设置" size="small" variant={section === 'settings' ? 'primary' : 'text'} onClick={() => setSection('settings')} />
-            <Button text="AI 对话" size="small" variant={aiOpen ? 'primary' : 'text'} onClick={() => setAiOpen((v) => !v)} />
+          <Flex align="center" gap={6} wrap className="project-header-actions">
+            <Button text="项目详情" icon="eye" size="small" variant="text" className="btn-quiet" onClick={() => selectedProject && setDetailProjectId(selectedProject.id)} disabled={!selectedProject} />
+            <Button text="成员" icon="users" size="small" variant="text" className={section === 'members' ? 'btn-quiet btn-quiet-active' : 'btn-quiet'} onClick={() => setSection('members')} />
+            <Button text="进度" icon="chart-column" size="small" variant="text" className={section === 'progress' ? 'btn-quiet btn-quiet-active' : 'btn-quiet'} onClick={() => setSection('progress')} />
+            <Button text="设置" icon="settings" size="small" variant="text" className={section === 'settings' ? 'btn-quiet btn-quiet-active' : 'btn-quiet'} onClick={() => setSection('settings')} />
+            <Button text="AI 对话" icon="sparkles" size="small" variant="text" className={aiOpen ? 'btn-quiet btn-quiet-active' : 'btn-quiet'} onClick={() => setAiOpen((v) => !v)} />
           </Flex>
         </Flex>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: aiOpen ? 'minmax(0, 1fr) 360px' : 'minmax(0, 1fr)', gap: 12, alignItems: 'start' }} className="project-wb-body">
-        <div className="ledger-panel ledger-soft-panel" style={{ padding: '14px 16px' }}>
-          <Flex direction="vertical" gap={12} align="start" style={{ width: '100%' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: aiOpen ? 'minmax(0, 1fr) 340px' : 'minmax(0, 1fr)', gap: 12, alignItems: 'start' }} className="project-wb-body">
+        <div
+          ref={projectLeftRef}
+          className="ledger-panel ledger-soft-panel project-left-card"
+          style={
+            aiOpen
+              ? {
+                  gridColumn: 1,
+                  padding: '14px 16px',
+                  height: 'calc(100dvh - 92px)',
+                  minHeight: 480,
+                  display: 'flex',
+                  flexDirection: 'column' as const,
+                  ...(leftFixedBox ? { position: 'fixed' as const, top: 74, left: leftFixedBox.left, width: leftFixedBox.width } : {}),
+                }
+              : { padding: '14px 16px' }
+          }
+        >
+          <Flex direction="vertical" gap={12} align="start" style={aiOpen ? { width: '100%', flex: 1, minHeight: 0 } : { width: '100%' }}>
             <div style={{ width: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
               <div data-testid="project-view-switcher" style={{ overflowX: 'auto', maxWidth: '100%' }}>
                 <Segmented
@@ -1120,11 +1142,11 @@ export function ProjectWorkbench(props: {
 
               <div data-testid="project-toolbar">
                 <Flex gap={6} align="center" wrap>
-                  <Button text="+ 新建" size="small" variant="primary" onClick={openCreateDialog} />
-                  <Button text="筛选" size="small" variant={filterOpen ? 'default' : 'text'} onClick={() => setFilterOpen((v) => !v)} />
-                  <Button text={SORT_MODES[sortIndex % 3]!.label} size="small" variant="text" onClick={() => setSortIndex((n) => (n + 1) % SORT_MODES.length)} />
-                  <Button text="布局" size="small" variant={compact ? 'default' : 'text'} onClick={() => setCompact((v) => !v)} />
-                  <Button text="保存视图" size="small" variant={saveOpen ? 'default' : 'text'} onClick={() => setSaveOpen((v) => !v)} />
+                  <Button text="新建" icon="plus" size="small" variant="primary" onClick={openCreateDialog} />
+                  <Button text="筛选" icon="list-filter" size="small" variant={filterOpen ? 'default' : 'text'} className={filterOpen ? undefined : 'btn-quiet'} onClick={() => setFilterOpen((v) => !v)} />
+                  <Button text={SORT_MODES[sortIndex % 3]!.label} icon="chevrons-up-down" size="small" variant="text" className="btn-quiet" onClick={() => setSortIndex((n) => (n + 1) % SORT_MODES.length)} />
+                  <Button text="布局" icon="layout-grid" size="small" variant={compact ? 'default' : 'text'} className={compact ? undefined : 'btn-quiet'} onClick={() => setCompact((v) => !v)} />
+                  <Button text="保存视图" icon="bookmark" size="small" variant={saveOpen ? 'default' : 'text'} className={saveOpen ? undefined : 'btn-quiet'} onClick={() => setSaveOpen((v) => !v)} />
                 </Flex>
               </div>
             </div>
@@ -1158,18 +1180,18 @@ export function ProjectWorkbench(props: {
               </div>
             )}
 
-            {filterCategory && <Tag text={`筛选：${statusLabelOf(filterCategory)}`} color="info" />}
+            {filterCategory && <Badge text={`筛选：${statusLabelOf(filterCategory)}`} tone="info"  />}
 
             <Separator style={{ margin: 0 }} />
 
-            <div style={{ width: '100%', minWidth: 0 }}>
+            <div className="project-sections-body" style={aiOpen ? { width: '100%', minWidth: 0, flex: 1, minHeight: 0, overflowY: 'auto' } : { width: '100%', minWidth: 0 }}>
               {section === 'views' && renderView()}
 
               {section === 'members' && (
                 <div data-testid="pv-members" style={{ display: 'grid', gap: 10 }}>
                   <Flex justify="space-between" align="center" wrap>
                     <Text strong>成员与分工</Text>
-                    <Button text="管理成员" size="small" onClick={() => navigate('/members')} />
+                    <Button text="管理成员" size="small" variant="text" className="btn-quiet" icon="users" onClick={() => navigate('/members')} />
                   </Flex>
                   <Flex direction="vertical" gap={8} align="start">
                     {members.map((m) => {
@@ -1177,7 +1199,7 @@ export function ProjectWorkbench(props: {
                       return (
                         <Flex key={m.id} gap={10} align="center" wrap style={{ width: '100%', padding: '8px 10px', border: '1px solid var(--border, #e5e5e5)', borderRadius: 8 }}>
                           <Text strong size="small">{m.name}</Text>
-                          <Tag text={m.kind === 'user' ? '人员' : 'Bot'} color={m.kind === 'user' ? 'info' : 'default'} />
+                          <Badge text={m.kind === 'user' ? '人员' : 'Bot'} tone={m.kind === 'user' ? 'info' : 'neutral'}  />
                           <Text size="small" type="secondary">{`角色：${m.role ?? 'member'} · 当前项目任务 ${count} 项`}</Text>
                         </Flex>
                       );
@@ -1216,52 +1238,56 @@ export function ProjectWorkbench(props: {
                     />
                   </div>
                   <div>
-                    <Button text="保存项目信息" variant="primary" onClick={() => void saveProjectSettings()} disabled={busy || !selectedProject} />
+                    <Button text="保存项目信息" icon="save" variant="primary" onClick={() => void saveProjectSettings()} disabled={busy || !selectedProject} />
                   </div>
                 </div>
               )}
+            </div>
+            <div
+              data-testid="project-summary-bar"
+              className="project-summary-bar"
+              style={{ width: '100%', flexShrink: 0, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', borderTop: '1px solid color-mix(in srgb, var(--border) 80%, transparent)', paddingTop: 10 }}
+            >
+              <Text size="small">{`里程碑 ${scopedMilestones.length}`}</Text>
+              <Text size="small">{`项目进度 ${Math.round(stats.rate * 100)}%`}</Text>
+              <Badge text={`待审核 ${stats.review}`} tone={stats.review > 0 ? 'info' : 'neutral'} />
+              <Badge text={`阻塞 ${stats.blocked}`} tone={stats.blocked > 0 ? 'danger' : 'neutral'} />
+              <Badge text={`逾期 ${stats.overdue}`} tone={stats.overdue > 0 ? 'warning' : 'neutral'} />
             </div>
           </Flex>
         </div>
 
         {aiOpen && (
+          <div ref={projectAiAnchorRef} className="project-ai-anchor-slot">
           <div
             data-testid="project-ai-panel"
-            className="ledger-chat-panel"
-            style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius, 10px)', background: 'var(--card)', overflow: 'hidden', height: 680, minWidth: 0 }}
+            className="ledger-chat-panel ledger-soft-panel project-ai-sticky-panel"
+            style={aiFixedBox ? { position: 'fixed', top: 74, left: aiFixedBox.left, width: aiFixedBox.width, height: 'calc(100dvh - 92px)' } : undefined}
           >
-            <ChatServicesProvider value={chatServices}>
-              <Chat
-                key={selectedProjectId ?? '__all__'}
-                title={selectedProject ? `AI 对话 · ${selectedProject.name}` : `AI 对话 · ${projects[0]?.name ?? '项目'}`}
-                greeting="与当前项目绑定的 AI 助手，输入目标后先给出计划预览，确认前不改动任务。"
-                headerExtra={<Tag text={targetProjectName} color="info" />}
-                composerBottom={activePlan ? (
-                  <div style={{ border: '1px solid var(--border, #e5e5e5)', borderRadius: 8, padding: 8, display: 'grid', gap: 6, textAlign: 'left' }}>
-                    <Flex justify="space-between" align="center">
-                      <Text strong size="small">{activePlan.title}</Text>
-                      {activePlan.applied && <Tag text="已创建" color="success" />}
-                    </Flex>
-                    {activePlan.items.map((it, idx) => (
-                      <Text key={idx} size="small">{`${idx + 1}. ${it.title}`}</Text>
-                    ))}
-                    {!activePlan.applied && (
-                      <div><Button text="确认" size="small" variant="primary" onClick={() => void confirmPlan()} disabled={busy} /></div>
-                    )}
-                  </div>
-                ) : undefined}
-              />
-            </ChatServicesProvider>
+            <PlanChatPanel
+              key={`project:${selectedProjectId ?? targetProjectId}`}
+              storageKey={`project:${selectedProjectId ?? targetProjectId}`}
+              title={selectedProject ? `AI 对话 · ${selectedProject.name}` : `AI 对话 · ${projects[0]?.name ?? '项目'}`}
+              greeting="与当前项目绑定的 AI 助手"
+              subtitle="输入目标后先给出计划预览；点击「确认」前不会改动项目任务，支持 @ 引用任务。"
+              suggestions={[
+                { label: '制定版本发布计划', prompt: '帮我制定一个版本发布计划' },
+                { label: '拆解本周重点工作', prompt: '拆解本周重点工作的执行步骤' },
+                { label: '梳理阻塞处理顺序', prompt: '梳理当前阻塞任务的处理顺序' },
+                { label: '生成验收测试清单', prompt: '生成阶段验收与回归测试清单' },
+              ]}
+              contexts={chatContextSources}
+              fetcher={fetcher}
+              getProjectId={() => selectedProjectId}
+              resolveProjectMeta={resolvePlanMeta}
+              planTestId="project-plan-preview"
+              onConfirm={handleConfirmInlinePlan}
+              onNewSessionNotice={() => setNotice('已开启新会话')}
+              onClose={() => setAiOpen(false)}
+            />
+          </div>
           </div>
         )}
-      </div>
-
-      <div data-testid="project-summary-bar" style={{ ...panelBoxStyle, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
-        <Text size="small">{`里程碑 ${scopedMilestones.length}`}</Text>
-        <Text size="small">{`项目进度 ${Math.round(stats.rate * 100)}%`}</Text>
-        <Tag text={`待审核 ${stats.review}`} color={stats.review > 0 ? 'info' : 'default'} />
-        <Tag text={`阻塞 ${stats.blocked}`} color={stats.blocked > 0 ? 'error' : 'default'} />
-        <Tag text={`逾期 ${stats.overdue}`} color={stats.overdue > 0 ? 'warning' : 'default'} />
       </div>
 
       {detailProjectId && (
@@ -1285,7 +1311,7 @@ export function ProjectWorkbench(props: {
           <div className="label-dialog-form">
             <div className="scheme-dialog-summary">
               <Text size="small" type="secondary">创建到项目</Text>
-              <Tag text={targetProjectName} color="info" />
+              <Badge text={targetProjectName} tone="info"  />
             </div>
             <div className="ms-field">
               <label className="ms-label" htmlFor="project-quick-create-title">任务标题<span className="ms-required">*</span></label>

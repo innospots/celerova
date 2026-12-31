@@ -69,6 +69,8 @@ describe('TaskFieldsSettings 字段字典设置页组件', () => {
     await screen.findAllByText('部署环境');
     expect(screen.getByText('旧属性')).toBeTruthy();
     const oldRow = document.querySelector('[data-field-row="fld_old"]') as HTMLElement;
+    expect(oldRow.classList.contains('field-dict-card')).toBe(true);
+    expect(oldRow.parentElement?.classList.contains('field-dict-grid')).toBe(true);
     expect(within(oldRow).getByRole('button', { name: '恢复' })).toBeTruthy();
 
     fireEvent.click((document.querySelector('[data-quick-type="enum-single"]') as HTMLElement).querySelector('button')!);

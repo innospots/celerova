@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Toaster, toastManager } from '@pactor-app/ui/ui';
 
 import { WorkspaceWorkbench } from '../src/frontend/components/WorkspaceWorkbench';
+import { resetChatSessionStorageForTests } from '../src/frontend/chat-session-store';
 
 beforeAll(() => {
   (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
@@ -16,6 +17,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  resetChatSessionStorageForTests();
   toastManager.close();
 });
 
@@ -194,6 +196,8 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     expect(document.querySelector('[data-testid="workspace-workbench"] .ledger-page-title')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('workspace-project-list').classList.contains('pulse-grid')).toBe(true));
     expect(screen.getByPlaceholderText('搜索 / 快捷命令')).toBeTruthy();
+    expect(screen.queryByText('AI 对话 · 当前空间')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'AI 对话' }));
     expect(screen.getByText('AI 对话 · 当前空间')).toBeTruthy();
     expect(screen.getByText('项目进度 / 风险摘要')).toBeTruthy();
     expect(visibleTaskTitles(container).some((t) => t.includes('Beta 渠道调研'))).toBe(true);
@@ -289,6 +293,8 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     const beforeRows = tableRowIds(container).sort();
     expect(beforeRows).toHaveLength(3);
 
+    expect(screen.queryByTestId('workspace-ai-chat')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'AI 对话' }));
     const chatBox = screen.getByTestId('workspace-ai-chat');
     expect(chatBox.querySelector('.pactor-chat-view')).toBeTruthy();
     expect(within(chatBox).getByText('AI 对话 · Alpha 发布')).toBeTruthy();
@@ -299,7 +305,7 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
 
     await waitFor(() => expect(within(chatBox).getByText('需求 → 开发 → 测试')).toBeTruthy(), { timeout: 5000 });
     expect(mock.calls.find((c) => c.url === '/api/v1/workspace/plan-preview')?.body).toMatchObject({ message: '创建发布计划', projectId: 'proj-alpha' });
-    expect(within(chatBox).getByText('创建发布计划')).toBeTruthy();
+    expect(within(chatBox.querySelector('.plan-chat-scroll-area') as HTMLElement).getByText('创建发布计划')).toBeTruthy();
 
     expect(tableRowIds(container).sort()).toEqual(beforeRows);
 
@@ -320,6 +326,8 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
   it('全部工作空间范围生成的计划卡标明实际默认项目，确认后写入该项目', async () => {
     const mock = makeWorkspaceFetcher();
     render(<WorkspaceWorkbench fetcher={mock.fetcher} currentUserId="u-1" />);
+    expect(screen.queryByText('AI 对话 · 当前空间')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'AI 对话' }));
     await waitFor(() => expect(screen.getByText('AI 对话 · 当前空间')).toBeTruthy());
 
     const chatBox = screen.getByTestId('workspace-ai-chat');
@@ -344,10 +352,11 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
 
     const topActions = screen.getByTestId('workspace-top-actions');
     expect(within(topActions).getByPlaceholderText('搜索 / 快捷命令')).toBeTruthy();
-    expect(within(topActions).getByRole('button', { name: '+ 新建任务' })).toBeTruthy();
+    expect(within(topActions).getByRole('button', { name: '新建任务' })).toBeTruthy();
     for (const name of ['消息中心', '成员', '保存视图', '设置', '用户设置']) {
       expect(within(topActions).getByRole('button', { name })).toBeTruthy();
     }
+    expect(topActions.lastElementChild?.textContent).toContain('AI 对话');
 
     const overview = screen.getByTestId('workspace-overview-stats');
     expect(within(overview).getByTestId('metric-mine').textContent).toContain('1');
@@ -392,6 +401,8 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     await waitFor(() => expect(screen.getByTestId('workspace-project-list').querySelectorAll('.pulse-card')).toHaveLength(3));
 
     const leftCol = container.querySelector('.ws-left-col') as HTMLElement;
+    expect(screen.queryByTestId('workspace-ai-chat')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'AI 对话' }));
     const chatPanel = screen.getByTestId('workspace-ai-chat');
     expect(leftCol).toBeTruthy();
     expect(chatPanel.classList.contains('ws-ai-sticky')).toBe(true);
@@ -399,6 +410,9 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     expect(leftCol.contains(chatPanel)).toBe(false);
     expect(leftCol.contains(screen.getByTestId('workspace-overview-stats'))).toBe(true);
     expect(leftCol.contains(screen.getByTestId('workspace-main'))).toBe(true);
+
+    fireEvent.click(within(chatPanel).getByRole('button', { name: '关闭对话' }));
+    expect(screen.queryByTestId('workspace-ai-chat')).toBeNull();
   });
 
   it('快捷新建成功提示使用 Message 组件与 success toast，不渲染内联成功状态条', async () => {
@@ -461,6 +475,29 @@ describe('WorkspaceWorkbench（DataTable 任务列表 + 无侧栏 + Pactor 控�
     const projectList = screen.getByTestId('workspace-project-list');
     expect(overview.parentElement).toBe(projectList.parentElement);
     expect(overview.parentElement?.classList.contains('ws-overview-band')).toBe(true);
+  });
+
+  it('仅一个项目且 AI 对话未打开时范围概览与项目同行展示，打开 AI 或切回多项目时恢复纵向', async () => {
+    render(<WorkspaceWorkbench fetcher={makeWorkspaceFetcher().fetcher} currentUserId="u-1" />);
+    const bandSelector = () => document.querySelector('.ws-overview-band') as HTMLElement;
+    await screen.findByTestId('workspace-overview-stats');
+    expect(bandSelector().classList.contains('ws-overview-band--inline')).toBe(false);
+
+    await chooseOption(screen.getByLabelText('项目范围'), 'Alpha 发布');
+    await waitFor(() => expect(bandSelector().classList.contains('ws-overview-band--inline')).toBe(true));
+    const overview = screen.getByTestId('workspace-overview-stats');
+    const projectList = screen.getByTestId('workspace-project-list');
+    expect(overview.parentElement).toBe(projectList.parentElement);
+    expect(projectList.querySelectorAll('.pulse-card')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'AI 对话' }));
+    expect(bandSelector().classList.contains('ws-overview-band--inline')).toBe(false);
+
+    fireEvent.click(within(screen.getByTestId('workspace-ai-chat')).getByRole('button', { name: '关闭对话' }));
+    expect(bandSelector().classList.contains('ws-overview-band--inline')).toBe(true);
+
+    await chooseOption(screen.getByLabelText('项目范围'), '全部工作空间');
+    await waitFor(() => expect(bandSelector().classList.contains('ws-overview-band--inline')).toBe(false));
   });
 
   it('项目进度摘要中所有项目名可点击查看项目详情', async () => {

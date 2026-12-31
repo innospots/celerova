@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Checkbox, Input, Markdown, Message, Select, Tag, Textarea } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Checkbox, Input, Markdown, Message, Select, Textarea } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -208,9 +208,9 @@ export function TaskReviewPanel(props: {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
-              <Button text="提交交付版本" variant="primary" size={btnSize} onClick={() => void handleSubmitArtifact()} />
+              <Button text="提交交付版本" icon="upload" variant="primary" size={btnSize} onClick={() => void handleSubmitArtifact()} />
               {artifacts.length > 0 && !hasPending && (
-                <Button text="对最新交付发起审核" variant="text" className="btn-quiet" size={btnSize} onClick={() => void handleSubmitReviewOnly()} />
+                <Button text="对最新交付发起审核" icon="send" variant="text" className="btn-quiet" size={btnSize} onClick={() => void handleSubmitReviewOnly()} />
               )}
             </div>
           </div>
@@ -224,7 +224,7 @@ export function TaskReviewPanel(props: {
                 <div key={a.id} data-artifact-id={a.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 8, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 4, minWidth: 0, overflowWrap: 'anywhere' }}>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Badge text={`v${a.artifactVersion}`} variant="default" />
-                    {idx === 0 && <Tag text="最新" color="success" />}
+                    {idx === 0 && <Badge text="最新" tone="success"  />}
                     <strong style={{ fontSize: 14 }}>{a.title}</strong>
                     <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{a.submittedBy} · {new Date(a.createdAt).toLocaleString('zh-CN', { hour12: false })}</span>
                   </div>
@@ -269,8 +269,8 @@ export function TaskReviewPanel(props: {
                         placeholder="填写审核意见（退回修改时必填）"
                       />
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <Button text="通过审核" variant="primary" size={btnSize} onClick={() => void handleDecision(r, 'approved')} />
-                        <Button text="退回修改" variant="text" danger className="btn-quiet btn-quiet-danger" size={btnSize} onClick={() => void handleDecision(r, 'changes_requested')} />
+                        <Button text="通过审核" icon="check" variant="primary" size={btnSize} onClick={() => void handleDecision(r, 'approved')} />
+                        <Button text="退回修改" icon="rotate-ccw" variant="text" danger className="btn-quiet btn-quiet-danger" size={btnSize} onClick={() => void handleDecision(r, 'changes_requested')} />
                         <Button text="撤回送审" variant="text" className="btn-quiet" size={btnSize} onClick={() => void handleDecision(r, 'withdrawn')} />
                       </div>
                     </div>

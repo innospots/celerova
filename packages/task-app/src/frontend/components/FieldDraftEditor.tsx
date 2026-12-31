@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Checkbox, Input, Message, Select, Tag, Text } from '@pactor-app/ui/components';
+import { Badge, Button, Checkbox, Input, Message, Select, Text } from '@pactor-app/ui/components';
 import { useState } from 'react';
 
 import type { FieldDefinitionDraft } from '../field-dictionary-utils';
@@ -170,7 +170,7 @@ export function FieldDraftEditor(props: {
 
       {props.lockValueType ? (
         <div data-type-locked="true" className="field-draft-locked-note">
-          <Tag text="类型已锁定" color="default" />
+          <Badge text="类型已锁定" tone="neutral"  />
           <Text size="small" type="secondary">已有字段的数据类型、单多值与语义键不可修改。</Text>
         </div>
       ) : null}
@@ -194,7 +194,7 @@ export function FieldDraftEditor(props: {
         <div data-enum-options-section="true" className="field-draft-options">
           <div className="field-draft-options-head">
             <span className="field-draft-label">枚举选项（{options.length}）</span>
-            <Button text="添加选项" size="small" variant="text" className="btn-quiet" onClick={addOption} />
+            <Button text="添加选项" icon="plus" size="small" variant="text" className="btn-quiet" onClick={addOption} />
           </div>
           <div className="field-draft-option-labels" aria-hidden="true">
             <span>选项值（value）</span>
@@ -223,7 +223,7 @@ export function FieldDraftEditor(props: {
                 />
                 <Checkbox label="启用" value={o.active !== false} onChange={(checked) => updateOption(index, { active: checked })} />
                 {locked ? (
-                  <Tag text="已锁定" color="default" />
+                  <Badge text="已锁定" tone="neutral"  />
                 ) : (
                   <Button text="移除" size="small" variant="text" className="btn-quiet btn-quiet-danger" onClick={() => patch({ options: options.filter((_, i) => i !== index) })} />
                 )}
@@ -265,7 +265,7 @@ export function FieldDraftEditor(props: {
         <div className="field-draft-footer-btns">
           {props.onCancel ? <Button text="取消" size="middle" disabled={saving} onClick={props.onCancel} /> : null}
           <span data-save-field-definition>
-            <Button text="保存字段" variant="primary" size="middle" loading={saving} disabled={!canSave} onClick={() => void handleSave()} />
+            <Button text="保存字段" icon="save" variant="primary" size="middle" loading={saving} disabled={!canSave} onClick={() => void handleSave()} />
           </span>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Message, Segmented, Statistic, Tag } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Message, Segmented, Statistic } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -223,7 +223,7 @@ export function AgentWorkloadPanel(props: {
                   <Badge text={STATUS_TEXT[r.status] ?? r.status} variant={STATUS_VARIANT[r.status] ?? 'outline'} />
                   <Button text={r.taskTitle} variant="link" size="small" onClick={() => props.onOpenTask?.(r.taskId)} />
                   <span style={{ fontSize: 12, opacity: 0.8 }}>{r.botName ?? r.agentProfileId} · attempt {r.attempt}/{r.maxAttempts}</span>
-                  {r.hasLease && <Tag text={r.leaseValid ? '租约有效' : '租约过期'} color={r.leaseValid ? 'info' : 'warning'} />}
+                  {r.hasLease && <Badge text={r.leaseValid ? '租约有效' : '租约过期'} tone={r.leaseValid ? 'info' : 'warning'}  />}
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   {r.progress !== null && r.progress !== undefined && <span style={{ fontSize: 12 }}>进度 {r.progress}%</span>}

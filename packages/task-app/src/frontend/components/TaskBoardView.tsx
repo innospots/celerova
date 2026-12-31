@@ -625,10 +625,11 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
         <header data-testid="task-board-header" className="ledger-page-head app-sticky-head">
           <h1 className="ledger-page-title">任务视图</h1>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Button text="刷新" size="small" variant="text" onClick={() => void reload()} />
+            <Button text="刷新" icon="refresh" size="small" variant="text" className="btn-quiet" onClick={() => void reload()} />
             <span data-testid="open-create-task">
               <Button
                 text="新建任务"
+                icon="plus"
                 variant="primary"
                 size="small"
                 onClick={() => {
@@ -765,7 +766,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <strong style={{ fontSize: 14 }}>自定义属性</strong>
                     <span data-testid="save-custom-fields">
-                      <Button text="保存自定义属性" variant="primary" loading={savingCustom} onClick={() => void handleSaveCustomFields()} />
+                      <Button text="保存自定义属性" icon="save" variant="primary" loading={savingCustom} onClick={() => void handleSaveCustomFields()} />
                     </span>
                   </div>
                   {detailCustomFields.length === 0 ? (
@@ -800,7 +801,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <strong style={{ fontSize: 14 }}>执行信息</strong>
                     <span data-testid="save-core-fields">
-                      <Button text="保存执行信息" variant="primary" loading={savingCore} onClick={() => void handleSaveCore()} />
+                      <Button text="保存执行信息" icon="save" variant="primary" loading={savingCore} onClick={() => void handleSaveCore()} />
                     </span>
                   </div>
                   <div style={{ display: 'grid', gap: 10 }}>
@@ -848,7 +849,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <strong style={{ fontSize: 14 }}>任务标签</strong>
                     <span data-testid="save-task-labels">
-                      <Button text="保存标签" variant="primary" loading={savingLabels} onClick={() => void handleSaveLabels()} />
+                      <Button text="保存标签" icon="save" variant="primary" loading={savingLabels} onClick={() => void handleSaveLabels()} />
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
@@ -949,7 +950,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
           </div>
           <DialogFooter>
             <Button text="取消" size="middle" disabled={creating} onClick={() => setShowCreate(false)} />
-            <Button text="创建任务" variant="primary" size="middle" loading={creating} disabled={!createTitle.trim()} onClick={() => void handleCreateSubmit()} />
+            <Button text="创建任务" icon="plus" variant="primary" size="middle" loading={creating} disabled={!createTitle.trim()} onClick={() => void handleCreateSubmit()} />
           </DialogFooter>
         </DialogContent>
       </Dialog>

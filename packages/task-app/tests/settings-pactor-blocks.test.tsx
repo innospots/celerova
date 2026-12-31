@@ -131,6 +131,62 @@ describe('任务设置 Pactor 原生块与 header 结构', () => {
     }));
   });
 
+  it('状态列表支持 Popconfirm 删除并清理关联流转，初始状态删除被拦截并提示 Message', async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <Toaster />
+        <StatusSchemeDesigner
+          categories={[{ value: 'cat-build', label: '执行' }]}
+          defaultValue={{
+            version: 1,
+            defaultStatus: 's1',
+            statuses: [
+              { id: 's1', name: '待规划', category: 'cat-build', initial: true, enabled: true },
+              { id: 's2', name: '推进中', category: 'cat-build', enabled: true },
+              { id: 's3', name: '已完成', category: 'cat-build', terminal: true, enabled: true },
+            ],
+            transitions: [
+              { from: 's1', to: 's2', enabled: true },
+              { from: 's2', to: 's3', enabled: true },
+              { from: 's3', to: 's2', enabled: true },
+            ],
+            disabledMap: { s3: 's2' },
+          }}
+          onChange={onChange}
+        />
+      </>,
+    );
+
+    const root = document.querySelector('[data-status-scheme-designer]') as HTMLElement;
+    expectOnlyPactorControls(root);
+
+    fireEvent.click(screen.getByRole('button', { name: '删除状态 待规划' }));
+    await waitFor(() => expect(document.querySelector('[data-slot="toast"]')?.textContent).toContain('默认初始状态不可直接删除'));
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '删除状态 推进中' }));
+    const pcTitle = await waitFor(() => {
+      const el = document.querySelector('[data-slot="popconfirm-title"]') as HTMLElement;
+      expect(el?.textContent).toContain('推进中');
+      return el;
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    const pcBox = pcTitle.closest('[data-slot="popover-content"]') as HTMLElement;
+    fireEvent.click(within(pcBox).getByRole('button', { name: '删除' }));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const next = onChange.mock.calls[0][0] as {
+      statuses: Array<{ id: string }>;
+      transitions: Array<{ from: string; to: string }>;
+      disabledMap?: Record<string, string>;
+    };
+    expect(next.statuses.map((s) => s.id)).toEqual(['s1', 's3']);
+    expect(next.transitions).toEqual([]);
+    expect(next.disabledMap).toEqual({});
+    await waitFor(() => expect(document.querySelectorAll('[data-status-row]').length).toBe(2));
+  });
+
   it('FieldAccessMatrix 使用 Pactor Segmented 与 Select 配置字段权限，条件在 Dialog 中编辑', async () => {
     const onChange = vi.fn();
     render(

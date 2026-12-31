@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Card, Checkbox, Input, Message, Popconfirm, Segmented, Tag, Text } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Checkbox, Input, Message, Popconfirm, Segmented, Text } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -359,7 +359,7 @@ export function TaskRunsPanel(props: {
         <div style={{ display: 'grid', gap: 8 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <Input ariaLabel="新Bot名称" value={botName} placeholder="演示执行 Bot" onChange={setBotName} />
-            <Button text="注册 Bot 到当前项目" size="small" onClick={() => void handleRegisterBot()} disabled={busy} />
+            <Button text="注册 Bot 到当前项目" icon="plus" size="small" variant="text" className="btn-quiet" onClick={() => void handleRegisterBot()} disabled={busy} />
           </div>
           {profiles.length > 0 && (
             <div data-testid="run-profile-segmented">
@@ -371,9 +371,9 @@ export function TaskRunsPanel(props: {
             </div>
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Button text="创建排队执行" variant="primary" size="small" onClick={() => void handleCreateRun()} disabled={busy || !effectiveProfileId} />
+            <Button text="创建排队执行" icon="plus" variant="primary" size="small" onClick={() => void handleCreateRun()} disabled={busy || !effectiveProfileId} />
             {profiles.length > 0 && (
-              <Button text="拉取领取下一个 Run" size="small" variant="text" className="btn-quiet" onClick={() => void handleClaimNextRun()} disabled={busy || !effectiveProfileId} />
+              <Button text="拉取领取下一个 Run" icon="zap" size="small" variant="text" className="btn-quiet" onClick={() => void handleClaimNextRun()} disabled={busy || !effectiveProfileId} />
             )}
           </div>
           {profiles.length > 0 && (
@@ -411,7 +411,7 @@ export function TaskRunsPanel(props: {
                         <div key={t.id} data-token-id={t.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 }}>
                           <code>{t.tokenPrefix}…</code>
                           <span style={{ opacity: 0.75 }}>{t.scopes.join(', ')}</span>
-                          <Tag text={t.status === 'active' ? '有效' : '已吊销'} color={t.status === 'active' ? 'success' : 'default'} />
+                          <Badge text={t.status === 'active' ? '有效' : '已吊销'} tone={t.status === 'active' ? 'success' : 'neutral'}  />
                           {t.status === 'active' && (
                             <Popconfirm
                               title="确认吊销该 Bot 执行 Token？"
@@ -459,13 +459,13 @@ export function TaskRunsPanel(props: {
                   <span style={{ fontWeight: 500 }}>{r.botName ?? r.agentProfileId}</span>
                   <span style={{ fontSize: 12, opacity: 0.7 }}>Run ID：{r.id}</span>
                   <span style={{ fontSize: 12, opacity: 0.8 }}>attempt {r.attempt}/{r.maxAttempts}</span>
-                  {latestReviewStatusByRun[r.id] === 'pending' && <Tag text="待审核" color="warning" />}
-                  {latestReviewStatusByRun[r.id] === 'approved' && <Tag text="审核通过" color="success" />}
-                  {latestReviewStatusByRun[r.id] === 'changes_requested' && <Tag text="审核退回" color="error" />}
+                  {latestReviewStatusByRun[r.id] === 'pending' && <Badge text="待审核" tone="warning"  />}
+                  {latestReviewStatusByRun[r.id] === 'approved' && <Badge text="审核通过" tone="success"  />}
+                  {latestReviewStatusByRun[r.id] === 'changes_requested' && <Badge text="审核退回" tone="danger"  />}
                   {r.progress !== null && r.progress !== undefined && (
                     <span style={{ fontSize: 12 }}>进度 {r.progress}%</span>
                   )}
-                  {r.hasLease && <Tag text="持有租约" color="info" />}
+                  {r.hasLease && <Badge text="持有租约" tone="info"  />}
                 </div>
                 {(r.lastMessage || r.step) && (
                   <div style={{ fontSize: 12, opacity: 0.85 }}>{r.lastMessage || r.step}</div>
@@ -473,7 +473,7 @@ export function TaskRunsPanel(props: {
                 <div className="row-reveal-actions" style={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                   {r.status === 'queued' && (
                     <>
-                      <Button text="模拟执行一次" size="small" variant="text" className="btn-quiet btn-quiet-strong" onClick={() => void handleSimulate(r)} disabled={busy} />
+                      <Button text="模拟执行一次" icon="play" size="small" variant="text" className="btn-quiet btn-quiet-strong" onClick={() => void handleSimulate(r)} disabled={busy} />
                       <Button text="模拟交付并送审" size="small" variant="text" className="btn-quiet" onClick={() => void handleSimulateDeliver(r)} disabled={busy} />
                     </>
                   )}
@@ -514,9 +514,9 @@ export function TaskRunsPanel(props: {
                     {(eventsMap[r.id] ?? []).map((ev) => (
                       <div key={ev.id} data-run-event-id={ev.id} style={{ fontSize: 12, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                         <span style={{ opacity: 0.7 }}>第 {ev.attempt} 次</span>
-                        <Tag text={ev.type} color="default" />
+                        <Badge text={ev.type} tone="neutral"  />
                         <span>{ev.message}</span>
-                        {ev.isStale && <Tag text="晚到结果·未生效" color="warning" />}
+                        {ev.isStale && <Badge text="晚到结果·未生效" tone="warning"  />}
                       </div>
                     ))}
                   </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import type { FieldDefinitionDraft } from '@pactor-app/blocks';
-import { Badge, Button, Card, Checkbox, Empty, HoverCard, Message, Segmented, Tag } from '@pactor-app/ui/components';
+import { Badge, Button, Card, Checkbox, Empty, HoverCard, Message, Segmented } from '@pactor-app/ui/components';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -150,19 +150,19 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
       <div className="hc-body" data-testid={`field-hover-card-${f.fieldId}`}>
         <div className="hc-head">
           <strong className="hc-title">{f.label}</strong>
-          <Tag text={f.lifecycle === 'archived' ? '已归档' : '启用中'} color={f.lifecycle === 'archived' ? 'default' : 'success'} />
+          <Badge text={f.lifecycle === 'archived' ? '已归档' : '启用中'} tone={f.lifecycle === 'archived' ? 'neutral' : 'success'}  />
         </div>
         <div className="hc-meta">{`key：${f.key || f.fieldId} · ${f.valueType}${f.cardinality === 'multiple' ? '（多值）' : '（单值）'}`}</div>
         {f.description ? <p className="hc-desc">{f.description}</p> : null}
         <div className="hc-tags">
           {activeCaps.map((c) => (
-            <Tag key={c.label} text={c.label} color="info" />
+            <Badge key={c.label} text={c.label} tone="info"  />
           ))}
         </div>
         {options.length > 0 ? (
           <div className="hc-options">
             {options.slice(0, 6).map((o) => (
-              <Tag key={o.value} text={o.active === false ? `${o.label}（停用）` : o.label} color="default" />
+              <Badge key={o.value} text={o.active === false ? `${o.label}（停用）` : o.label} tone="neutral"  />
             ))}
             {options.length > 6 ? <span className="hc-more">{`等 ${options.length} 项`}</span> : null}
           </div>
@@ -267,7 +267,7 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
         title="任务属性字典"
         description="一次定义，多类型复用；已有字段的数据类型与选项值锁定，枚举停用不影响历史值回显。"
         extra={
-          <Button text="新增属性" variant="primary" onClick={() => startNewDraft('text', 'single')} />
+          <Button text="新增属性" icon="plus" variant="primary" onClick={() => startNewDraft('text', 'single')} />
         }
       >
         <div style={{ display: 'grid', gap: 12 }}>
@@ -288,41 +288,45 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
           ) : fields.length === 0 ? (
             <Empty title="尚未定义自定义属性" description="点击上方类型卡片快速创建。" />
           ) : (
-            <div style={{ display: 'grid', gap: 8 }}>
+            <div className="field-dict-grid">
               {fields.map((f) => (
                 <div
                   key={f.fieldId}
                   data-field-row={f.fieldId}
-                  className="settings-soft-row row-reveal-host"
+                  className="field-dict-card row-reveal-host"
                 >
-                  <HoverCard side="bottom" align="start" openDelay={250} content={renderFieldHoverCard(f)}>
-                    <div className="settings-row-summary">
-                      <strong style={{ fontSize: 14 }}>{f.label}</strong>
-                      <span style={{ fontSize: 12, color: 'var(--muted-foreground)' }}>{f.key || f.fieldId}</span>
-                      <Badge text={`${f.valueType}${f.cardinality === 'multiple' ? '（多值）' : ''}`} variant="outline" />
-                      <Badge text={f.lifecycle === 'archived' ? '已归档' : '启用中'} variant={f.lifecycle === 'archived' ? 'secondary' : 'default'} />
+                  <div className="field-dict-card-head">
+                    <HoverCard side="bottom" align="start" openDelay={250} content={renderFieldHoverCard(f)}>
+                      <div className="field-dict-title-wrap">
+                        <strong className="field-dict-title">{f.label}</strong>
+                      </div>
+                    </HoverCard>
+                    <div className="row-reveal-actions field-dict-card-actions">
+                      <Button
+                        text="编辑"
+                        size="small"
+                        variant="text"
+                        className="btn-quiet"
+                        onClick={() => {
+                          setEditingExisting(true);
+                          setDraft(fieldApiToDraft(f));
+                          setKeyInput(f.key ?? '');
+                          setNotice('');
+                        }}
+                      />
+                      <Button
+                        text={f.lifecycle === 'archived' ? '恢复' : '归档'}
+                        size="small"
+                        variant="text"
+                        className="btn-quiet"
+                        onClick={() => void toggleLifecycle(f)}
+                      />
                     </div>
-                  </HoverCard>
-                  <div className="row-reveal-actions" style={{ display: 'flex', gap: 2 }}>
-                    <Button
-                      text="编辑"
-                      size="small"
-                      variant="text"
-                      className="btn-quiet"
-                      onClick={() => {
-                        setEditingExisting(true);
-                        setDraft(fieldApiToDraft(f));
-                        setKeyInput(f.key ?? '');
-                        setNotice('');
-                      }}
-                    />
-                    <Button
-                      text={f.lifecycle === 'archived' ? '恢复' : '归档'}
-                      size="small"
-                      variant="text"
-                      className="btn-quiet"
-                      onClick={() => void toggleLifecycle(f)}
-                    />
+                  </div>
+                  <div className="field-dict-card-meta">
+                    <span className="field-dict-key">{f.key || f.fieldId}</span>
+                    <Badge text={`${f.valueType}${f.cardinality === 'multiple' ? '（多值）' : ''}`} variant="outline" />
+                    <Badge text={f.lifecycle === 'archived' ? '已归档' : '启用中'} tone={f.lifecycle === 'archived' ? 'neutral' : 'success'} dot />
                   </div>
                 </div>
               ))}
@@ -360,7 +364,7 @@ export function TaskFieldsSettings(props?: { fetcher?: FieldsFetcher }) {
         title="类型字段绑定"
         description="勾选属性并保存后，该任务类型仅可写入这些属性；未启用任何绑定的类型默认允许使用全部启用中的属性。"
         extra={
-          <Button text="保存类型绑定" variant="primary" onClick={() => void handleSaveBindings()} />
+          <Button text="保存类型绑定" icon="save" variant="primary" onClick={() => void handleSaveBindings()} />
         }
       >
         <div data-testid="type-bindings-card" style={{ display: 'grid', gap: 12 }}>
