@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: task-settings
+  title: 配置中心
+access:
+  type: resource
+  resource: celerova.field:view
+body:
+  type: TaskSettingsPage

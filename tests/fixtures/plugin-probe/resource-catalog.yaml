@@ -1,0 +1,31 @@
+apiVersion: comlino.resources/v1
+kind: ResourceCatalog
+metadata:
+  catalogId: test.celerova.probe
+  version: 0.1.0
+  displayName:
+    zh-CN: Celerova 探针扩展
+    en-US: Celerova Probe Extension
+domains:
+  - key: probe
+    displayName:
+      zh-CN: 探针
+      en-US: Probe
+    modules:
+      - key: items
+        displayName:
+          zh-CN: 探针条目
+          en-US: Probe items
+        resources:
+          - code: "test.celerova.probe:view"
+            displayName:
+              zh-CN: 查看探针
+              en-US: View probe items
+            group: view
+            orderIndex: 10
+          - code: "test.celerova.probe:write"
+            displayName:
+              zh-CN: 管理探针
+              en-US: Manage probe items
+            group: operation
+            orderIndex: 20

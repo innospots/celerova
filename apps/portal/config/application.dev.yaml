@@ -1,0 +1,60 @@
+schemaVersion: '1.0'
+application:
+  id: celerova
+  name: Celerova
+  realm: portal
+  profile: dev
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+server:
+  host: 127.0.0.1
+  port: 3000
+  cors:
+    enabled: false
+    origins: []
+    credentials: false
+  trustedProxies: []
+database:
+  driver: sqlite
+  connection:
+    filename: ../../.data/comlino/control.db
+  options:
+    journalMode: WAL
+    busyTimeoutMs: 5000
+web:
+  enabled: true
+  mode: development
+  resourceRoot: ./src/server/yaml
+  publicRoot: ./public
+  hmr: true
+  clientRoot: ./dist/web
+  defaultLayout: admin
+  loginPath: /login
+  modules:
+    - '@comlino/ui-portal'
+    - '@comlino/ui-shared'
+logging:
+  level: info
+  format: pretty
+security:
+  defaultPolicy: deny
+  requireAccessDeclaration: true
+  csrf: true
+  cookie:
+    secure: false
+    httpOnly: true
+    sameSite: lax
+    names:
+      session: celerova_session
+      csrf: celerova_csrf
+      tenant: celerova_tenant
+      workspace: celerova_workspace
+      project: celerova_project
+  keyProvider:
+    type: environment
+    reference: COMLINO_MASTER_KEY
+  authKeyRef: PORTAL_AUTH_KEY
+  masking: true
+extensionsRoot: ../../extensions
+extensionsFile: ../../config/extensions.portal.yaml
+lockFile: ../../config/extensions.portal.lock.yaml

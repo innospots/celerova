@@ -1,7 +1,0 @@
-dsl: "1.0"
-page:
-  id: messages
-  title: 消息
-
-body:
-  type: NotificationCenterView

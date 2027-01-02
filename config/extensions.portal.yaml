@@ -1,0 +1,10 @@
+schemaVersion: '1.0'
+extensions:
+  celerova.console:
+    version: 0.1.0
+    targets:
+      portal: true
+  celerova.prototype-api:
+    version: 0.1.0
+    targets:
+      portal: true

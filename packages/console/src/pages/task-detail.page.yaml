@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: task-detail
+  title: 任务详情
+access:
+  type: resource
+  resource: celerova.task:view
+body:
+  type: TaskDetailPage

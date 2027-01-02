@@ -1,0 +1,26 @@
+schemaVersion: '1.0'
+id: celerova.prototype-api
+name: Celerova Prototype API
+version: 0.1.0
+description: 基础产品页面的内存原型端点、确定性 fixture 与进程内 Store
+publisher: celerova
+license: MIT
+category: domain
+targets:
+  - portal
+compatibility:
+  comlino: ^0.5.0
+  cordis: '>=4.0.0-rc.0'
+  pactor: ^1.82.0
+  databases:
+    - sqlite
+dependencies:
+  extensions: {}
+  optionalExtensions: {}
+backend:
+  contributions: ./dist/server/contributions.js
+  components:
+    portal: ./dist/server/component.js
+lifecycle:
+  activation: restart
+  preserveData: true

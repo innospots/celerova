@@ -1,0 +1,31 @@
+roles:
+  - roleCode: celerova_admin
+    roleName: 原型管理员
+    description: 拥有全部 Celerova 原型资源的演示管理员
+    administrator: true
+
+  - roleCode: celerova_viewer
+    roleName: 受限查看者
+    description: 仅可查看页面与数据，写操作由服务端返回真实 403
+    administrator: false
+    resources:
+      - workspace.workspace:list
+      - profile.setting:read
+      - celerova.appearance:view
+      - celerova.capability:view
+      - celerova.workspace:view
+      - celerova.project:view
+      - celerova.member:view
+      - celerova.task:view
+      - celerova.field:view
+      - celerova.label:view
+      - celerova.milestone:view
+      - celerova.saved-query:view
+      - celerova.navigation:view
+      - celerova.notification:view
+      - celerova.collaboration:view
+      - celerova.review:view
+      - celerova.agent:view
+      - celerova.run:view
+      - celerova.status-scheme:view
+      - celerova.field-access:view

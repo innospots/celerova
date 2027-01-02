@@ -1,6 +1,0 @@
-dsl: "1.0"
-page:
-  id: task-detail
-  title: 任务详情
-body:
-  type: TaskDetailPage

@@ -1,0 +1,21 @@
+schemaVersion: "1.0"
+revision: rev-76a1daef
+extensions:
+  - id: celerova.console
+    version: 0.1.0
+    digest: sha256:dd2452344ed3fa03a96480aee820b3cdc12d13ce266e42ddc0ad94d7e92d491d
+    source:
+      type: tgz
+      uri: .tmp/celerova-console.tgz
+    targets:
+      - portal
+    dependencies: {}
+  - id: celerova.prototype-api
+    version: 0.1.0
+    digest: sha256:db0141c3e0dcb4dd5507ccab2651412277c7776eb24388d8b3bfe26f4d39a8ec
+    source:
+      type: tgz
+      uri: .tmp/celerova-prototype-api.tgz
+    targets:
+      - portal
+    dependencies: {}

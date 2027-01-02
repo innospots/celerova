@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: task-board
+  title: 任务视图
+access:
+  type: resource
+  resource: celerova.task:view
+body:
+  type: TaskBoardPage

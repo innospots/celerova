@@ -1,0 +1,12 @@
+import type { ApiRegistry } from '@comlino/service'
+import { CreateReviewContract } from '@celerova/contracts'
+import { bindContract } from '../../shared/contract-binding.js'
+import type { PrototypeStore } from '../../shared/prototype-store.js'
+import { ReviewStore } from '../mock/review.store.js'
+
+export function bindCreateReviewEndpoint(api: ApiRegistry, store: PrototypeStore): void {
+  const review = new ReviewStore(store)
+  bindContract(api, CreateReviewContract, store, ({ actorId, params, body }) =>
+    review.createReview(String(params.id), actorId, body),
+  )
+}

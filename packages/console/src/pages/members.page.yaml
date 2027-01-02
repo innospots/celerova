@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: members
+  title: 成员
+access:
+  type: resource
+  resource: celerova.member:view
+body:
+  type: MembersPage

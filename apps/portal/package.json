@@ -1,0 +1,50 @@
+{
+  "name": "@celerova/portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Celerova 唯一 Portal 壳、Comlino 组合根与 Pactor 宿主",
+  "scripts": {
+    "dev": "tsx src/server/dev.ts",
+    "build": "vite build && tsc -p tsconfig.server.json",
+    "start": "node dist/server/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@celerova/console": "workspace:*",
+    "@comlino/console": "0.5.2",
+    "@comlino/core": "0.5.2",
+    "@comlino/extensions": "0.5.2",
+    "@comlino/portal": "0.5.2",
+    "@comlino/ui-modules": "0.5.2",
+    "@comlino/ui-portal": "0.5.2",
+    "@comlino/ui-shared": "0.5.2",
+    "@pactor-app/app": "1.82.0",
+    "@pactor-app/blocks": "1.82.0",
+    "@pactor-app/chat": "1.82.0",
+    "@pactor-app/core": "1.82.0",
+    "@pactor-app/runtime": "1.82.0",
+    "@pactor-app/ui": "1.82.0",
+    "@pactor-pro/blocks": "0.3.0",
+    "@pactor-pro/components": "0.3.0",
+    "@tanstack/react-query": "^5.90.0",
+    "cordis": "4.0.0-rc.14",
+    "pactor-app": "1.82.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@comlino/cli": "0.5.2",
+    "@fastify/middie": "^9.4.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.23.18",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,6 +1,0 @@
-dsl: "1.0"
-page:
-  id: board
-  title: 任务视图
-body:
-  type: TaskBoardView

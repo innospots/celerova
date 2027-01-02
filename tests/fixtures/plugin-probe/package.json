@@ -1,0 +1,53 @@
+{
+  "name": "@celerova-test/probe-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Celerova 独立插件生命周期测试夹具",
+  "files": [
+    "dist",
+    "dist-module",
+    "dist/frontend",
+    "extension.yaml",
+    "resource-catalog.yaml",
+    "resources"
+  ],
+  "exports": {
+    "./manifest": "./dist-module/manifest.json",
+    "./client": "./dist-module/client/index.js",
+    "./styles.css": "./dist-module/client/index.css",
+    "./contracts": {
+      "types": "./dist/contracts/probe/index.d.ts",
+      "default": "./dist/contracts/probe/index.js"
+    }
+  },
+  "scripts": {
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:client": "pactor module build",
+    "stage:frontend": "node scripts/stage-frontend.mjs",
+    "build": "pnpm build:server && pnpm build:client && pnpm stage:frontend",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json --noEmit"
+  },
+  "dependencies": {
+    "@comlino/base": "0.5.2",
+    "@comlino/core": "0.5.2",
+    "@comlino/service": "0.5.2",
+    "cordis": "4.0.0-rc.14"
+  },
+  "peerDependencies": {
+    "@pactor-app/runtime": ">=1.82.0",
+    "react": ">=19.2.0",
+    "react-dom": ">=19.2.0"
+  },
+  "devDependencies": {
+    "@pactor-app/cli": "1.82.0",
+    "@pactor-app/runtime": "1.82.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "pactor-app": "1.82.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "~5.9.3"
+  }
+}

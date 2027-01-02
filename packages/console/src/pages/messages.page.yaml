@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: messages
+  title: 消息
+access:
+  type: resource
+  resource: celerova.notification:view
+body:
+  type: MessagesPage

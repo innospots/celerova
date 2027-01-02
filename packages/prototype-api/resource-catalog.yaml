@@ -1,0 +1,84 @@
+apiVersion: comlino.resources/v1
+kind: ResourceCatalog
+metadata:
+  catalogId: celerova.prototype-api
+  version: 0.1.0
+  displayName:
+    zh-CN: Celerova 原型接口
+    en-US: Celerova Prototype API
+  description:
+    zh-CN: 面向产品原型页面的基础资源声明
+    en-US: Core resources for the product prototype pages
+domains:
+  - key: workspace
+    displayName:
+      zh-CN: 工作空间
+      en-US: Workspace
+    orderIndex: 10
+    modules:
+      - key: workspace
+        displayName:
+          zh-CN: 工作台与外观
+          en-US: Workbench and appearance
+        resources:
+          - { code: "celerova.appearance:view", displayName: { zh-CN: "查看外观设置", en-US: "View appearance" }, group: view, orderIndex: 10 }
+          - { code: "celerova.appearance:update", displayName: { zh-CN: "修改外观设置", en-US: "Update appearance" }, group: operation, orderIndex: 20 }
+          - { code: "celerova.capability:view", displayName: { zh-CN: "查看能力声明", en-US: "View capabilities" }, group: view, orderIndex: 30 }
+          - { code: "celerova.workspace:view", displayName: { zh-CN: "查看工作空间", en-US: "View workspace" }, group: view, orderIndex: 40 }
+          - { code: "celerova.workspace:plan", displayName: { zh-CN: "生成 AI 计划预览", en-US: "Preview AI plan" }, group: operation, orderIndex: 50 }
+          - { code: "celerova.project:view", displayName: { zh-CN: "查看项目", en-US: "View projects" }, group: view, orderIndex: 60 }
+          - { code: "celerova.project:create", displayName: { zh-CN: "创建项目", en-US: "Create project" }, group: operation, orderIndex: 70 }
+          - { code: "celerova.project:update", displayName: { zh-CN: "更新项目", en-US: "Update project" }, group: operation, orderIndex: 80 }
+          - { code: "celerova.member:view", displayName: { zh-CN: "查看成员", en-US: "View members" }, group: view, orderIndex: 90 }
+  - key: work
+    displayName:
+      zh-CN: 工作管理
+      en-US: Work management
+    orderIndex: 20
+    modules:
+      - key: task
+        displayName:
+          zh-CN: 任务与配置
+          en-US: Tasks and settings
+        resources:
+          - { code: "celerova.task:view", displayName: { zh-CN: "查看任务", en-US: "View tasks" }, group: view, orderIndex: 10 }
+          - { code: "celerova.task:create", displayName: { zh-CN: "创建任务", en-US: "Create task" }, group: operation, orderIndex: 20 }
+          - { code: "celerova.task:update", displayName: { zh-CN: "更新任务", en-US: "Update task" }, group: operation, orderIndex: 30 }
+          - { code: "celerova.task:delete", displayName: { zh-CN: "删除任务", en-US: "Delete task" }, group: operation, orderIndex: 40 }
+          - { code: "celerova.field:view", displayName: { zh-CN: "查看字段", en-US: "View fields" }, group: view, orderIndex: 50 }
+          - { code: "celerova.field:update", displayName: { zh-CN: "维护字段", en-US: "Manage fields" }, group: operation, orderIndex: 60 }
+          - { code: "celerova.label:view", displayName: { zh-CN: "查看标签", en-US: "View labels" }, group: view, orderIndex: 70 }
+          - { code: "celerova.label:update", displayName: { zh-CN: "维护标签", en-US: "Manage labels" }, group: operation, orderIndex: 80 }
+          - { code: "celerova.milestone:view", displayName: { zh-CN: "查看里程碑", en-US: "View milestones" }, group: view, orderIndex: 90 }
+          - { code: "celerova.milestone:update", displayName: { zh-CN: "维护里程碑", en-US: "Manage milestones" }, group: operation, orderIndex: 100 }
+          - { code: "celerova.saved-query:view", displayName: { zh-CN: "查看保存视图", en-US: "View saved queries" }, group: view, orderIndex: 110 }
+          - { code: "celerova.saved-query:update", displayName: { zh-CN: "维护保存视图", en-US: "Manage saved queries" }, group: operation, orderIndex: 120 }
+          - { code: "celerova.saved-query:execute", displayName: { zh-CN: "执行保存视图", en-US: "Execute saved query" }, group: operation, orderIndex: 130 }
+          - { code: "celerova.navigation:view", displayName: { zh-CN: "查看固定导航", en-US: "View navigation" }, group: view, orderIndex: 140 }
+          - { code: "celerova.navigation:update", displayName: { zh-CN: "维护固定导航", en-US: "Manage navigation" }, group: operation, orderIndex: 150 }
+          - { code: "celerova.status-scheme:view", displayName: { zh-CN: "查看状态方案", en-US: "View status scheme" }, group: view, orderIndex: 160 }
+          - { code: "celerova.status-scheme:update", displayName: { zh-CN: "维护状态方案", en-US: "Manage status scheme" }, group: operation, orderIndex: 170 }
+          - { code: "celerova.field-access:view", displayName: { zh-CN: "查看字段权限", en-US: "View field access" }, group: view, orderIndex: 180 }
+          - { code: "celerova.field-access:update", displayName: { zh-CN: "维护字段权限", en-US: "Manage field access" }, group: operation, orderIndex: 190 }
+  - key: collaboration
+    displayName:
+      zh-CN: 协作与执行
+      en-US: Collaboration and execution
+    orderIndex: 30
+    modules:
+      - key: collaboration
+        displayName:
+          zh-CN: 通知、审核与 Agent
+          en-US: Notifications, reviews and agents
+        resources:
+          - { code: "celerova.notification:view", displayName: { zh-CN: "查看通知", en-US: "View notifications" }, group: view, orderIndex: 10 }
+          - { code: "celerova.notification:update", displayName: { zh-CN: "处理通知", en-US: "Manage notifications" }, group: operation, orderIndex: 20 }
+          - { code: "celerova.collaboration:view", displayName: { zh-CN: "查看协作记录", en-US: "View collaboration" }, group: view, orderIndex: 30 }
+          - { code: "celerova.collaboration:update", displayName: { zh-CN: "参与协作", en-US: "Manage collaboration" }, group: operation, orderIndex: 40 }
+          - { code: "celerova.review:view", displayName: { zh-CN: "查看审核与交付物", en-US: "View reviews and artifacts" }, group: view, orderIndex: 50 }
+          - { code: "celerova.review:update", displayName: { zh-CN: "提交审核与交付物", en-US: "Manage reviews and artifacts" }, group: operation, orderIndex: 60 }
+          - { code: "celerova.agent:view", displayName: { zh-CN: "查看 Agent 配置", en-US: "View agent profiles" }, group: view, orderIndex: 70 }
+          - { code: "celerova.agent:update", displayName: { zh-CN: "维护 Agent 配置", en-US: "Manage agent profiles" }, group: operation, orderIndex: 80 }
+          - { code: "celerova.run:view", displayName: { zh-CN: "查看运行记录", en-US: "View runs" }, group: view, orderIndex: 90 }
+          - { code: "celerova.run:update", displayName: { zh-CN: "更新运行记录", en-US: "Manage runs" }, group: operation, orderIndex: 100 }
+          - { code: "celerova.run:control", displayName: { zh-CN: "控制运行", en-US: "Control runs" }, group: operation, orderIndex: 110 }

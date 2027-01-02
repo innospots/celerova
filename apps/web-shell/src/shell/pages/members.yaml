@@ -1,7 +1,0 @@
-dsl: "1.0"
-page:
-  id: members
-  title: 成员
-
-body:
-  type: MembersView

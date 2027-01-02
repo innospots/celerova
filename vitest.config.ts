@@ -1,46 +1,36 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
-import { buildLocalPackageAliases } from './scripts/local-package-aliases.mjs';
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitest/config'
 
-const rootDir = path.dirname(fileURLToPath(import.meta.url));
-const { viteAliases, inlineMatchers } = buildLocalPackageAliases({ celerovaRoot: rootDir });
-
-function localPnpmPackageDir(pnpmPrefix: string, packageName: string): string {
-  const pnpmDir = path.join(rootDir, 'node_modules/.pnpm');
-  const entry = fs.readdirSync(pnpmDir).find((name) => name.startsWith(pnpmPrefix));
-  if (!entry) throw new Error(`Package ${pnpmPrefix} not found in ${pnpmDir}`);
-  return path.join(pnpmDir, entry, 'node_modules', packageName);
-}
-
-const baseUiReactDir = localPnpmPackageDir('@base-ui+react@', '@base-ui/react');
-const baseUiUtilsDir = localPnpmPackageDir('@base-ui+utils@', '@base-ui/utils');
-const useSyncStoreDir = localPnpmPackageDir('use-sync-external-store@', 'use-sync-external-store');
+const rootDir = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineConfig({
+  root: rootDir,
   test: {
-    environment: 'node',
-    include: ['tests/**/*.test.{ts,tsx}', 'packages/*/tests/**/*.test.{ts,tsx}', 'packages/*/src/**/*.test.{ts,tsx}'],
+    environment: 'jsdom',
+    setupFiles: ['./tests/setup-dom.ts'],
+    include: [
+      'tests/architecture/**/*.test.{ts,tsx}',
+      'tests/contracts/**/*.test.{ts,tsx}',
+      'tests/extensions/**/*.test.{ts,tsx}',
+      'tests/fixtures/**/*.test.{ts,tsx}',
+      'tests/unit/**/*.test.{ts,tsx}',
+      'packages/*/test/**/*.test.{ts,tsx}',
+      'apps/*/test/**/*.test.{ts,tsx}',
+    ],
+    testTimeout: 30_000,
+    restoreMocks: true,
     server: {
       deps: {
-        inline: [...inlineMatchers, /@base-ui/, /use-sync-external-store/],
+        inline: [/@pactor-app\//, /@pactor-pro\//],
       },
     },
   },
   resolve: {
-    alias: [
-      { find: /^@base-ui\/react(\/.*)?$/, replacement: `${baseUiReactDir}$1` },
-      { find: /^@base-ui\/utils(\/.*)?$/, replacement: `${baseUiUtilsDir}$1` },
-      { find: /^use-sync-external-store(\/.*)?$/, replacement: `${useSyncStoreDir}$1` },
-      { find: /^react\/jsx-runtime$/, replacement: path.resolve(rootDir, 'node_modules/react/jsx-runtime.js') },
-      { find: /^react\/jsx-dev-runtime$/, replacement: path.resolve(rootDir, 'node_modules/react/jsx-dev-runtime.js') },
-      { find: /^react$/, replacement: path.resolve(rootDir, 'node_modules/react/index.js') },
-      { find: /^react-dom\/client$/, replacement: path.resolve(rootDir, 'node_modules/react-dom/client.js') },
-      { find: /^react-dom$/, replacement: path.resolve(rootDir, 'node_modules/react-dom/index.js') },
-      ...viteAliases,
-      { find: /^@\//, replacement: `${path.resolve(rootDir, 'src')}/` },
-    ],
+    alias: {
+      '@celerova/contracts': fileURLToPath(
+        new URL('./packages/contracts/src/index.ts', import.meta.url),
+      ),
+    },
     dedupe: ['react', 'react-dom'],
   },
-});
+})

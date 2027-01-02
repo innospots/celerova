@@ -1,0 +1,65 @@
+.probe-page {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.probe-card {
+  border: 1px solid var(--border, #d8dde6);
+  border-radius: 12px;
+  background: var(--card, #ffffff);
+  padding: 18px;
+}
+
+.probe-heading {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.probe-description {
+  margin: 6px 0 0;
+  color: var(--muted-foreground, #667085);
+}
+
+.probe-form {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.probe-input {
+  min-width: 220px;
+  border: 1px solid var(--border, #d8dde6);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.probe-button {
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary, #1f2937);
+  color: var(--primary-foreground, #ffffff);
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.probe-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.probe-item {
+  border-radius: 8px;
+  background: var(--muted, #f3f4f6);
+  padding: 10px 12px;
+}
+
+.probe-slot {
+  border: 1px dashed var(--primary, #1f2937);
+  border-radius: 10px;
+  padding: 12px;
+}

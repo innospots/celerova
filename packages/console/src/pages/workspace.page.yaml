@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: workspace
+  title: 工作台
+access:
+  type: resource
+  resource: celerova.workspace:view
+body:
+  type: WorkspacePage

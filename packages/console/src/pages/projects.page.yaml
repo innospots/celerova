@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: projects
+  title: 项目
+access:
+  type: resource
+  resource: celerova.project:view
+body:
+  type: ProjectsPage

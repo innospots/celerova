@@ -1,0 +1,41 @@
+{
+  "name": "@celerova/prototype-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Celerova 基础产品端点的内存原型提供者",
+  "exports": {
+    "./contributions": {
+      "types": "./dist/server/contributions.d.ts",
+      "default": "./dist/server/contributions.js"
+    },
+    "./component": {
+      "types": "./dist/server/component.d.ts",
+      "default": "./dist/server/component.js"
+    }
+  },
+  "files": [
+    "dist/server",
+    "extension.yaml",
+    "resource-catalog.yaml",
+    "resources"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.server.json",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run test"
+  },
+  "dependencies": {
+    "@celerova/contracts": "workspace:*",
+    "@comlino/base": "0.5.2",
+    "@comlino/core": "0.5.2",
+    "@comlino/service": "0.5.2",
+    "cordis": "4.0.0-rc.14"
+  },
+  "devDependencies": {
+    "@comlino/cli": "0.5.2",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

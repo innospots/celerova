@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: overview
+  title: 探针扩展
+access:
+  type: resource
+  resource: test.celerova.probe:view
+body:
+  type: ProbeOverview

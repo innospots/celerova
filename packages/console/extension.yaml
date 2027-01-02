@@ -1,0 +1,28 @@
+schemaVersion: '1.0'
+id: celerova.console
+name: Celerova Console
+version: 0.1.0
+description: Celerova 基础产品页面、交互与扩展贡献入口
+publisher: celerova
+license: MIT
+category: ui
+targets:
+  - portal
+compatibility:
+  comlino: ^0.5.0
+  cordis: '>=4.0.0-rc.0'
+  pactor: ^1.82.0
+  databases:
+    - sqlite
+dependencies:
+  extensions: {}
+  optionalExtensions: {}
+frontend:
+  modules:
+    - id: celerova.console
+      package: '@celerova/console'
+      targets:
+        - portal
+lifecycle:
+  activation: restart
+  preserveData: true

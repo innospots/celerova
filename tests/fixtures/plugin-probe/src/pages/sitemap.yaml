@@ -1,0 +1,17 @@
+id: test.celerova.probe
+resourceType: sitemap
+version: 1
+dslVersion: '1.0'
+app:
+  name: Celerova Probe Extension
+pages:
+  - id: overview
+    path: /overview
+    title: 探针扩展
+    version: 1
+    lazy: true
+  - id: settings
+    path: /settings
+    title: 探针设置
+    version: 1
+    lazy: true

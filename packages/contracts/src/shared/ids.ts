@@ -1,0 +1,15 @@
+import { Type } from '@sinclair/typebox'
+
+export const NonEmptyId = Type.String({ minLength: 1 })
+export const TaskId = Type.String({ title: 'TaskId', minLength: 1 })
+export const ProjectId = Type.String({ title: 'ProjectId', minLength: 1 })
+export const MemberId = Type.String({ title: 'MemberId', minLength: 1 })
+export const MilestoneId = Type.String({ title: 'MilestoneId', minLength: 1 })
+export const FieldId = Type.String({ title: 'FieldId', minLength: 1 })
+export const LabelId = Type.String({ title: 'LabelId', minLength: 1 })
+export const CommentId = Type.String({ title: 'CommentId', minLength: 1 })
+export const ReviewId = Type.String({ title: 'ReviewId', minLength: 1 })
+export const RunId = Type.String({ title: 'RunId', minLength: 1 })
+export const RelationId = Type.String({ title: 'RelationId', minLength: 1 })
+export const NotificationId = Type.String({ title: 'NotificationId', minLength: 1 })
+export const IdParams = (key = 'id') => Type.Object({ [key]: NonEmptyId })

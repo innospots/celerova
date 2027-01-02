@@ -1,0 +1,12 @@
+{
+  "id": "test.celerova.probe",
+  "name": "Celerova Probe Extension",
+  "basePath": "/probe",
+  "yamlRoot": "src/pages",
+  "sitemap": "sitemap.yaml",
+  "clientEntry": "src/clients/index.tsx",
+  "actions": [],
+  "target": "innospots-web-shell@3",
+  "access": { "default": "authenticated" },
+  "tailwind": { "enabled": false }
+}

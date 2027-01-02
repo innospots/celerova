@@ -1,0 +1,57 @@
+{
+  "name": "@celerova/console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Celerova 基础产品前端模块",
+  "exports": {
+    "./manifest": "./dist-module/manifest.json",
+    "./client": "./dist-module/client/index.js",
+    "./styles.css": "./dist-module/client/index.css"
+  },
+  "files": [
+    "dist-module",
+    "src/contributions.ts"
+  ],
+  "scripts": {
+    "build": "pactor module build && tsc -p tsconfig.declarations.json",
+    "validate": "pactor module validate",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "react": ">=19.2.0",
+    "react-dom": ">=19.2.0",
+    "pactor-app": ">=1.82.0",
+    "@pactor-app/app": ">=1.82.0",
+    "@pactor-app/core": ">=1.82.0",
+    "@pactor-app/runtime": ">=1.82.0",
+    "@pactor-app/ui": ">=1.82.0"
+  },
+  "dependencies": {
+    "@celerova/contracts": "workspace:*",
+    "@pactor-pro/blocks": "0.3.0",
+    "@pactor-pro/components": "0.3.0",
+    "@pactor-pro/i18n": "0.3.0",
+    "@pactor-pro/license": "0.3.0",
+    "lucide-react": "^0.468.0"
+  },
+  "devDependencies": {
+    "@pactor-app/app": "1.82.0",
+    "@pactor-app/blocks": "1.82.0",
+    "@pactor-app/chat": "1.82.0",
+    "@pactor-app/cli": "1.82.0",
+    "@pactor-app/core": "1.82.0",
+    "@pactor-app/runtime": "1.82.0",
+    "@pactor-app/ui": "1.82.0",
+    "@testing-library/react": "^16.3.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^30.1.3",
+    "pactor-app": "1.82.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

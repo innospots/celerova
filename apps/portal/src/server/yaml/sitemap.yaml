@@ -1,0 +1,142 @@
+pages:
+  - id: celerova-home
+    path: /
+    title: Celerova
+  - id: celerova-login
+    path: /login
+    title: 登录 Celerova
+
+menus:
+  - id: home
+    type: page
+    pageId: celerova-home
+    path: /
+    title: 首页
+    hidden: true
+
+  - id: login
+    type: page
+    pageId: celerova-login
+    path: /login
+    title: 登录
+    layout: login
+    hidden: true
+
+  - id: workspace
+    type: page
+    pageId: 'celerova.console:workspace'
+    path: /workspace
+    title: 工作台
+    icon: gauge
+    resource: celerova.workspace:view
+    order: 10
+
+  - id: projects
+    type: page
+    pageId: 'celerova.console:projects'
+    path: /projects
+    title: 项目
+    icon: folder
+    resource: celerova.project:view
+    order: 20
+
+  - id: task-board
+    type: page
+    pageId: 'celerova.console:task-board'
+    path: /tasks/board
+    title: 任务视图
+    icon: list
+    resource: celerova.task:view
+    order: 30
+
+  - id: milestones
+    type: page
+    pageId: 'celerova.console:milestones'
+    path: /milestones
+    title: 里程碑
+    icon: flag
+    resource: celerova.milestone:view
+    order: 40
+
+  - id: messages
+    type: page
+    pageId: 'celerova.console:messages'
+    path: /messages
+    title: 消息
+    icon: inbox
+    resource: celerova.notification:view
+    order: 50
+
+  - id: members
+    type: page
+    pageId: 'celerova.console:members'
+    path: /members
+    title: 成员
+    icon: users
+    resource: celerova.member:view
+    order: 60
+
+  - id: task-settings
+    type: page
+    pageId: 'celerova.console:task-settings'
+    path: /tasks/settings
+    title: 配置中心
+    icon: settings
+    resource: celerova.field:view
+    order: 70
+
+  - id: task-detail
+    type: page
+    pageId: 'celerova.console:task-detail'
+    path: /tasks/detail
+    title: 任务详情
+    resource: celerova.task:view
+    hidden: true
+    activeMenu: task-board
+
+  - id: themes
+    type: page
+    pageId: 'celerova.console:appearance'
+    path: /settings/themes
+    title: 外观与主题
+    resource: celerova.appearance:view
+    hidden: true
+
+  - id: account-profile
+    type: page
+    pageId: comlino.identity.account
+    path: /account
+    title: 个人资料
+    hidden: true
+
+  - id: account-sessions
+    type: page
+    pageId: comlino.identity.sessions
+    path: /account/sessions
+    title: 登录会话
+    hidden: true
+
+  - id: account-preferences
+    type: page
+    pageId: comlino.identity.preferences
+    path: /account/preferences
+    title: 个人偏好
+    hidden: true
+
+  - id: error-404
+    type: page
+    pageId: comlino.error.404
+    title: 页面不存在
+    hidden: true
+
+  - id: error-forbidden
+    type: page
+    pageId: comlino.error.forbidden
+    title: 无权访问
+    hidden: true
+
+  - id: error-internal
+    type: page
+    pageId: comlino.error.internal
+    title: 系统错误
+    hidden: true

@@ -1,0 +1,14 @@
+users:
+  - loginName: admin
+    displayName: 原型管理员
+    email: admin@celerova.local
+    password: admin123
+    roleCodes:
+      - celerova_admin
+
+  - loginName: viewer
+    displayName: 受限查看者
+    email: viewer@celerova.local
+    password: viewer123
+    roleCodes:
+      - celerova_viewer

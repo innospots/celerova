@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: appearance
+  title: 外观与主题
+access:
+  type: resource
+  resource: celerova.appearance:view
+body:
+  type: AppearancePage

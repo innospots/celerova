@@ -1,0 +1,130 @@
+.notif-prefs-panel {
+  padding: 20px 22px;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  border-radius: 20px;
+}
+
+.notif-prefs-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.notif-prefs-head-text {
+  display: grid;
+  gap: 4px;
+}
+
+.notif-prefs-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.notif-prefs-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.notif-pref-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.notif-pref-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--muted-foreground) 5%, var(--card));
+  transition: background-color 160ms ease;
+}
+
+.notif-pref-row:hover {
+  background: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+}
+
+.notif-pref-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.notif-pref-icon--mention { background: color-mix(in srgb, var(--info) 14%, var(--card)); color: color-mix(in srgb, var(--info) 75%, var(--foreground)); }
+.notif-pref-icon--feedback { background: color-mix(in srgb, var(--tone-teal) 15%, var(--card)); color: color-mix(in srgb, var(--tone-teal) 75%, var(--foreground)); }
+.notif-pref-icon--review { background: color-mix(in srgb, var(--tone-violet) 14%, var(--card)); color: color-mix(in srgb, var(--tone-violet) 75%, var(--foreground)); }
+.notif-pref-icon--overdue_blocked { background: color-mix(in srgb, var(--tone-amber) 18%, var(--card)); color: color-mix(in srgb, var(--tone-amber) 60%, var(--foreground)); }
+.notif-pref-icon--failure { background: color-mix(in srgb, var(--tone-rose) 14%, var(--card)); color: color-mix(in srgb, var(--tone-rose) 75%, var(--foreground)); }
+
+.notif-pref-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.notif-pref-label {
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--foreground);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.notif-pref-sub {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.notif-pref-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.notif-pref-state {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  min-width: 36px;
+  text-align: right;
+}
+
+.notif-prefs-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+}
+
+.notif-prefs-batch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.notif-prefs-summary {
+  margin-right: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}

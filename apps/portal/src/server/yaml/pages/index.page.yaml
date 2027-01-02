@@ -1,0 +1,10 @@
+dsl: '1.0'
+page:
+  id: celerova-home
+  title: Celerova
+access:
+  type: public
+body:
+  type: PortalRedirect
+  props:
+    to: /workspace

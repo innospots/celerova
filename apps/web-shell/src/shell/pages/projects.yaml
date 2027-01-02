@@ -1,6 +1,0 @@
-dsl: "1.0"
-page:
-  id: projects
-  title: 项目
-body:
-  type: ProjectWorkbench

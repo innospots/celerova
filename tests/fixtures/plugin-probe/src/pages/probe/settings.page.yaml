@@ -1,0 +1,42 @@
+dsl: '1.0'
+page:
+  id: settings
+  title: 探针 DSL 页面
+access:
+  type: resource
+  resource: test.celerova.probe:view
+dataSources:
+  items:
+    type: http
+    autoLoad: true
+    request:
+      method: GET
+      url: /api/v1/probe-items
+body:
+  type: Page
+  props:
+    title: 探针 DSL 页面
+  children:
+    - type: PageHeader
+      props:
+        title: 探针 DSL 页面
+        description: 该页面由插件自带的 Pactor DSL 描述，数据来自 GET /api/v1/probe-items。
+    - type: Card
+      props:
+        title: 探针条目
+      children:
+        - type: Table
+          props:
+            rowKey: id
+            dataSource: ${data.items.items}
+            loading: ${dataStatus.items.loading}
+            columns:
+              - title: ID
+                dataIndex: id
+              - title: 名称
+                dataIndex: name
+              - title: 创建时间
+                dataIndex: createdAt
+    - type: Text
+      props:
+        text: 同一份公开契约同时驱动 React 页面、DSL 页面与 Cordis 内存端点。

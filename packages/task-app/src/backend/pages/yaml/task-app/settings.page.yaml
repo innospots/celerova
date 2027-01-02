@@ -1,6 +1,0 @@
-dsl: "1.0"
-page:
-  id: settings
-  title: 配置中心
-body:
-  type: TaskSettingsView

@@ -1,0 +1,9 @@
+dsl: '1.0'
+page:
+  id: milestones
+  title: 里程碑
+access:
+  type: resource
+  resource: celerova.milestone:view
+body:
+  type: MilestonesPage

@@ -1,0 +1,52 @@
+id: celerova-console
+resourceType: sitemap
+version: 1
+dslVersion: '1.0'
+app:
+  name: Celerova Console
+pages:
+  - id: workspace
+    path: /workspace
+    title: 工作台
+    version: 1
+    lazy: true
+  - id: projects
+    path: /projects
+    title: 项目
+    version: 1
+    lazy: true
+  - id: task-board
+    path: /tasks/board
+    title: 任务视图
+    version: 1
+    lazy: true
+  - id: task-detail
+    path: /tasks/detail
+    title: 任务详情
+    version: 1
+    lazy: true
+  - id: milestones
+    path: /milestones
+    title: 里程碑
+    version: 1
+    lazy: true
+  - id: messages
+    path: /messages
+    title: 消息
+    version: 1
+    lazy: true
+  - id: members
+    path: /members
+    title: 成员
+    version: 1
+    lazy: true
+  - id: task-settings
+    path: /tasks/settings
+    title: 配置中心
+    version: 1
+    lazy: true
+  - id: appearance
+    path: /settings/themes
+    title: 外观与主题
+    version: 1
+    lazy: true
