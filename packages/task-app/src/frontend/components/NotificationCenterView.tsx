@@ -1,6 +1,7 @@
 'use client';
 
 import { Badge, Button, Card, Empty, Icon, Message, Segmented, Switch } from '@pactor-app/ui/components';
+import { LoadingOverlay } from '@pactor-app/ui/components';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { FieldsFetcher } from '../field-dictionary-utils';
@@ -262,7 +263,7 @@ export function NotificationCenterView(props?: {
       )}
 
       {loading ? (
-        <Card><div>加载中…</div></Card>
+        <LoadingOverlay loading text="正在加载消息…"><div style={{ minHeight: 160 }} /></LoadingOverlay>
       ) : notifications.length === 0 ? (
         <Card><Empty title="暂无消息" description="当前筛选条件下没有需要处理的通知。" /></Card>
       ) : (

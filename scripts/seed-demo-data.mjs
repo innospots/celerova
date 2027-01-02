@@ -1,11 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Database from 'better-sqlite3';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const BASE_URL = process.env.SEED_BASE_URL || 'http://localhost:3000';
-const DB_PATH = process.env.TASK_DB_PATH || path.join(ROOT, '.data', 'tasks.sqlite');
+let BASE_URL = process.env.SEED_BASE_URL || 'http://localhost:3000';
+
+function resolveJsonDir() {
+  if (process.env.TASK_JSON_DIR) return path.resolve(process.env.TASK_JSON_DIR);
+  const dbPath = process.env.TASK_DB_PATH || path.join(ROOT, '.data', 'tasks.sqlite');
+  return path.resolve(dbPath).replace(/\.(sqlite3?|db)$/i, '') + '-json';
+}
 
 const DAY_MS = 86_400_000;
 function dayOffset(offset) {
@@ -455,14 +460,15 @@ function dueOffsetFor(category) {
   return randInt(22, 40);
 }
 
-async function main() {
-  console.log(`数据库路径：${DB_PATH}`);
-  const db = new Database(DB_PATH);
-  db.pragma('journal_mode = WAL');
-  db.pragma('busy_timeout = 8000');
-  const backupPath = DB_PATH.replace(/\.sqlite$/, `-backup-before-seed-${Date.now()}.sqlite`);
-  await db.backup(backupPath);
-  console.log(`已备份数据库到：${backupPath}`);
+export async function runSeed({ baseUrl, db } = {}) {
+  if (!db) throw new Error('runSeed 需要传入已初始化的 JsonDatabase 实例 db');
+  if (baseUrl) BASE_URL = baseUrl;
+  const jsonDir = resolveJsonDir();
+  if (fs.existsSync(jsonDir)) {
+    const backupPath = `${jsonDir}-backup-before-seed-${Date.now()}`;
+    fs.cpSync(jsonDir, backupPath, { recursive: true });
+    console.log(`已备份 JSON 数据目录到：${backupPath}`);
+  }
 
   await login();
   console.log('已登录本地服务');
@@ -917,10 +923,10 @@ async function main() {
     hbStmt.run(ts, nowIso, p.id);
   });
 
-  db.close();
+  db.flushSync?.();
 
   // Final DB summary
-  const summaryDb = new Database(DB_PATH, { readonly: true });
+  const summaryDb = db;
   const one = (sql, ...args) => summaryDb.prepare(sql).get(...args);
   const summary = {
     projects: one('SELECT COUNT(*) c FROM project WHERE status = ?', 'active')?.c,
@@ -940,13 +946,17 @@ async function main() {
     relations: one('SELECT COUNT(*) c FROM relation')?.c,
     activities: one('SELECT COUNT(*) c FROM activity')?.c,
   };
-  summaryDb.close();
   console.log('\n=== 造数完成汇总 ===');
   console.log(JSON.stringify(summary, null, 2));
   console.log(`脚本内非阻塞跳过告警数：${stats.warnings}`);
+  return summary;
 }
 
-main().catch((err) => {
-  console.error('造数失败：', err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'init-demo-data.mjs'), '--force'], {
+    cwd: ROOT,
+    stdio: 'inherit',
+    env: process.env,
+  });
+  process.exit(result.status ?? 1);
+}

@@ -1,3 +1,4 @@
+import { withKvRoute } from "../../../../../backend/kv-route";
 import {
   createModuleDispatcher,
   type ModuleApiRouteContext,
@@ -18,26 +19,33 @@ export const runtime = "nodejs";
  */
 const dispatch = createModuleDispatcher(moduleServers);
 
-export function GET(request: Request, context: ModuleApiRouteContext) {
+function GET__Inner(request: Request, context: ModuleApiRouteContext) {
   return dispatch(request, context);
 }
 
-export function POST(request: Request, context: ModuleApiRouteContext) {
+function POST__Inner(request: Request, context: ModuleApiRouteContext) {
   return dispatch(request, context);
 }
 
-export function PUT(request: Request, context: ModuleApiRouteContext) {
+function PUT__Inner(request: Request, context: ModuleApiRouteContext) {
   return dispatch(request, context);
 }
 
-export function PATCH(request: Request, context: ModuleApiRouteContext) {
+function PATCH__Inner(request: Request, context: ModuleApiRouteContext) {
   return dispatch(request, context);
 }
 
-export function DELETE(request: Request, context: ModuleApiRouteContext) {
+function DELETE__Inner(request: Request, context: ModuleApiRouteContext) {
   return dispatch(request, context);
 }
 
-export function OPTIONS(request: Request, context: ModuleApiRouteContext) {
+function OPTIONS__Inner(request: Request, context: ModuleApiRouteContext) {
   return dispatch(request, context);
 }
+
+export const GET = withKvRoute(GET__Inner);
+export const POST = withKvRoute(POST__Inner);
+export const PUT = withKvRoute(PUT__Inner);
+export const PATCH = withKvRoute(PATCH__Inner);
+export const DELETE = withKvRoute(DELETE__Inner);
+export const OPTIONS = withKvRoute(OPTIONS__Inner);

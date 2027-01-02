@@ -30,6 +30,8 @@ import {
   Statistic,
   Text,
 } from '@pactor-app/ui/components';
+import { RegionLoading } from './RegionLoading';
+import { getCachedViewData, setCachedViewData } from '../view-data-cache';
 import { KanbanBoard } from '@pactor-pro/blocks';
 import {
   CalendarBoard,
@@ -233,15 +235,16 @@ export function ProjectWorkbench(props: {
   onNavigate?: (to: string) => void;
 }) {
   const fetcher = props.fetcher ?? defaultFetcher;
+  const cacheEnabled = props.fetcher == null;
 
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [members, setMembers] = useState<MemberItem[]>([]);
-  const [tasks, setTasks] = useState<TaskRow[]>([]);
-  const [allLabels, setAllLabels] = useState<LabelOption[]>([]);
-  const [milestones, setMilestones] = useState<MilestoneItem[]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>(() => (cacheEnabled ? getCachedViewData("pw:projects") ?? [] : []));
+  const [members, setMembers] = useState<MemberItem[]>(() => (cacheEnabled ? getCachedViewData("pw:members") ?? [] : []));
+  const [tasks, setTasks] = useState<TaskRow[]>(() => (cacheEnabled ? getCachedViewData("pw:tasks") ?? [] : []));
+  const [allLabels, setAllLabels] = useState<LabelOption[]>(() => (cacheEnabled ? getCachedViewData("pw:labels") ?? [] : []));
+  const [milestones, setMilestones] = useState<MilestoneItem[]>(() => (cacheEnabled ? getCachedViewData("pw:milestones") ?? [] : []));
   const [savedQueries, setSavedQueries] = useState<Array<{ id: string; name: string }>>([]);
-  const tasksRef = useRef<TaskRow[]>([]);
-  const versionsRef = useRef<Map<string, number>>(new Map());
+  const tasksRef = useRef<TaskRow[]>(tasks);
+  const versionsRef = useRef<Map<string, number>>(new Map(tasks.map((t) => [t.id, t.version])));
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     () => props.initialProjectId ?? readProjectQueryFromUrl().projectId,
@@ -275,12 +278,26 @@ export function ProjectWorkbench(props: {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(() => (cacheEnabled ? !getCachedViewData("pw:loaded") : true));
   const tableSyncingRef = useRef(false);
 
   const showError = useCallback((message: string | null) => {
     setError(message);
     if (message) setNotice(null);
   }, []);
+
+  useEffect(() => {
+    if (!cacheEnabled) return;
+    setCachedViewData("pw:tasks", tasks);
+    tasksRef.current = tasks;
+  }, [cacheEnabled, tasks]);
+  useEffect(() => {
+    if (!cacheEnabled) return;
+    setCachedViewData("pw:projects", projects);
+    setCachedViewData("pw:members", members);
+    setCachedViewData("pw:labels", allLabels);
+    setCachedViewData("pw:milestones", milestones);
+  }, [cacheEnabled, projects, members, allLabels, milestones]);
 
   const applyLoadedTasks = useCallback((rows: TaskRow[]) => {
     tasksRef.current = rows;
@@ -324,12 +341,14 @@ export function ProjectWorkbench(props: {
       applyLoadedTasks(Array.isArray(tBody.rows) ? (tBody.rows as TaskRow[]) : []);
       setMilestones(Array.isArray(msBody.milestones) ? (msBody.milestones as MilestoneItem[]) : []);
       setAllLabels(Array.isArray(lBody.labels) ? (lBody.labels as LabelOption[]) : []);
+    }).catch(() => undefined).finally(() => {
+      if (!cancelled) { setInitialLoading(false); if (cacheEnabled) setCachedViewData("pw:loaded", true); }
     });
     void loadSavedQueries();
     return () => {
       cancelled = true;
     };
-  }, [applyLoadedTasks, fetcher, loadProjects, loadSavedQueries, showError]);
+  }, [applyLoadedTasks, fetcher, loadProjects, loadSavedQueries, showError, cacheEnabled]);
 
   const selectedProject = useMemo(
     () => projects.find((p) => p.id === selectedProjectId) ?? null,
@@ -1185,7 +1204,11 @@ export function ProjectWorkbench(props: {
             <Separator style={{ margin: 0 }} />
 
             <div className="project-sections-body" style={aiOpen ? { width: '100%', minWidth: 0, flex: 1, minHeight: 0, overflowY: 'auto' } : { width: '100%', minWidth: 0 }}>
-              {section === 'views' && renderView()}
+              {section === 'views' && (
+                <RegionLoading loading={initialLoading} hasData={view === 'overview' ? projects.length > 0 || tasks.length > 0 : visibleRows.length > 0} text="正在加载项目数据…" minHeight={360}>
+                  {renderView()}
+                </RegionLoading>
+              )}
 
               {section === 'members' && (
                 <div data-testid="pv-members" style={{ display: 'grid', gap: 10 }}>

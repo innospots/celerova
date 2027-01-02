@@ -1,3 +1,4 @@
+import { withKvRoute } from "../../../../backend/kv-route";
 import { cookies } from "next/headers";
 
 import { createRuntimeHandlers } from "@pactor-app/shell/server/routes";
@@ -14,4 +15,4 @@ const handlers = createRuntimeHandlers({
   resolveUser: (store) => findUserBySession(store.get(SESSION_COOKIE)?.value),
 });
 
-export const GET = handlers.bootstrap;
+export const GET = withKvRoute(handlers.bootstrap);

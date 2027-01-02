@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import {
   CommentNotFoundError,
@@ -70,7 +70,7 @@ function normalizeBody(body: unknown): string {
   return text;
 }
 
-function validateMentionTargets(db: Database.Database, workspaceId: string, project: ProjectRecord, mentionIds: string[]): void {
+function validateMentionTargets(db: JsonDatabase, workspaceId: string, project: ProjectRecord, mentionIds: string[]): void {
   for (const id of mentionIds) {
     if (!getWorkspaceRole(db, id, workspaceId) || !canReadProject(db, project, id)) {
       throw new ValidationError(`mention_principal_not_authorized:${id}`);
@@ -78,26 +78,26 @@ function validateMentionTargets(db: Database.Database, workspaceId: string, proj
   }
 }
 
-function requireReadableTask(db: Database.Database, taskId: string, actorId: string): { project: ProjectRecord; workspaceId: string } {
+function requireReadableTask(db: JsonDatabase, taskId: string, actorId: string): { project: ProjectRecord; workspaceId: string } {
   const found = getVisibleTaskContext(db, taskId, actorId);
   if (!found) throw new TaskNotFoundError(taskId);
   return { project: found.project, workspaceId: found.row.workspace_id };
 }
 
-function getCommentRow(db: Database.Database, commentId: string, taskId: string): CommentTableRow {
+function getCommentRow(db: JsonDatabase, commentId: string, taskId: string): CommentTableRow {
   const row = db.prepare('SELECT * FROM comment WHERE id = ?').get(commentId) as CommentTableRow | undefined;
   if (!row || row.task_id !== taskId) throw new CommentNotFoundError(commentId);
   return row;
 }
 
-function syncMentions(db: Database.Database, commentId: string, mentionIds: string[], now: string): void {
+function syncMentions(db: JsonDatabase, commentId: string, mentionIds: string[], now: string): void {
   db.prepare('DELETE FROM comment_mention WHERE comment_id = ?').run(commentId);
   const stmt = db.prepare('INSERT INTO comment_mention (comment_id, principal_id, created_at) VALUES (?, ?, ?)');
   for (const id of mentionIds) stmt.run(commentId, id, now);
 }
 
 function writeCommentAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; taskId: string; commentId: string; actorId: string; action: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare('INSERT INTO activity (id, task_id, kind, payload_json, created_at) VALUES (?, ?, ?, ?, ?)').run(
@@ -110,7 +110,7 @@ function writeCommentAudit(
     .run(randomUUID(), input.action, JSON.stringify({ ...input.payload, taskId: input.taskId, commentId: input.commentId }), input.now);
 }
 
-function toItem(db: Database.Database, row: CommentTableRow): CommentApiItem {
+function toItem(db: JsonDatabase, row: CommentTableRow): CommentApiItem {
   const author = db.prepare('SELECT name FROM principal WHERE id = ?').get(row.created_by) as { name: string } | undefined;
   const mentions = db.prepare('SELECT principal_id FROM comment_mention WHERE comment_id = ? ORDER BY principal_id ASC').all(row.id) as Array<{ principal_id: string }>;
   return {
@@ -132,7 +132,7 @@ function toItem(db: Database.Database, row: CommentTableRow): CommentApiItem {
 }
 
 export function createComment(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; taskId: string; actorId: string; body: string; parentCommentId?: string | null; mentions?: string[] },
 ): CommentApiItem {
   return db.transaction(() => {
@@ -180,7 +180,7 @@ export function createComment(
 }
 
 export function editComment(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { commentId: string; taskId: string; actorId: string; body: string; expectedVersion: number; mentions?: string[] },
 ): CommentApiItem {
   return db.transaction(() => {
@@ -214,7 +214,7 @@ export function editComment(
 }
 
 export function deleteComment(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { commentId: string; taskId: string; actorId: string; expectedVersion: number },
 ): CommentApiItem {
   return db.transaction(() => {
@@ -242,7 +242,7 @@ export function deleteComment(
 }
 
 export function listCommentsTree(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string },
 ): CommentApiItem[] {
   requireReadableTask(db, input.taskId, input.actorId);
@@ -266,7 +266,7 @@ export function listCommentsTree(
 }
 
 export function getCommentHistory(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { commentId: string; taskId: string; actorId: string },
 ): {
   revisions: Array<{ body: string; editedBy: string; editedAt: string; revisionNo: number }>;
@@ -301,7 +301,7 @@ function normalizeEvents(events?: string[]): string[] | undefined {
 }
 
 export function setWatcher(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string; events?: string[]; watching: boolean },
 ): { watching: boolean; events: string[] } {
   return db.transaction(() => {
@@ -337,7 +337,7 @@ export function setWatcher(
 }
 
 export function listWatchers(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string },
 ): { watchers: Array<{ principalId: string; name: string; events: string[] }>; isWatching: boolean } {
   requireReadableTask(db, input.taskId, input.actorId);
@@ -361,7 +361,7 @@ function maskValue(value: unknown, sensitive: boolean): unknown {
 }
 
 export function listTaskActivity(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string },
 ): Array<{ id: string; taskId: string; kind: string; actorId: string | null; createdAt: string; payload: Record<string, unknown> }> {
   const { project, workspaceId } = requireReadableTask(db, input.taskId, input.actorId);

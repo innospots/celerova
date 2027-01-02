@@ -1,6 +1,8 @@
 'use client';
 
 import { Badge, Button, Checkbox, DatePicker, Empty, Input, Message, Popconfirm, Segmented, Select, Statistic, Text, Textarea } from '@pactor-app/ui/components';
+import { RegionLoading } from './RegionLoading';
+import { getCachedViewData, setCachedViewData } from '../view-data-cache';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@pactor-app/ui/ui';
 import { DataTable, type DataTableColumn, type DataTableRow, type DataTableTagTone } from '@pactor-pro/components';
 
@@ -235,14 +237,16 @@ function milestoneErrorMessage(
 
 export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
   const fetcher = props?.fetcher ?? defaultFetcher;
+  const cacheEnabled = props?.fetcher == null;
 
-  const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
-  const [members, setMembers] = useState<Array<{ id: string; name: string }>>([]);
-  const [milestones, setMilestones] = useState<MilestoneItem[]>([]);
+  const [projects, setProjects] = useState<Array<{ id: string; name: string }>>(() => (cacheEnabled ? getCachedViewData("ms:projects") ?? [] : []));
+  const [members, setMembers] = useState<Array<{ id: string; name: string }>>(() => (cacheEnabled ? getCachedViewData("ms:members") ?? [] : []));
+  const [milestones, setMilestones] = useState<MilestoneItem[]>(() => (cacheEnabled ? getCachedViewData("ms:list") ?? [] : []));
   const [filterProjectId, setFilterProjectId] = useState('');
   const [filterLifecycle, setFilterLifecycle] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
   const [listError, setListError] = useState('');
+  const [listLoading, setListLoading] = useState(() => (cacheEnabled ? !getCachedViewData("ms:loaded") : true));
   const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
@@ -299,7 +303,13 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
     };
   }, [fetcher]);
 
+  useEffect(() => {
+    if (!cacheEnabled) return;
+    setCachedViewData("ms:list", milestones);
+  }, [cacheEnabled, milestones]);
+
   const loadMilestones = useCallback(async () => {
+    setListLoading(true);
     const params = new URLSearchParams();
     if (filterProjectId) params.set('projectId', filterProjectId);
     if (includeArchived) params.set('includeArchived', 'true');
@@ -307,6 +317,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
       const body = await fetcher(`/api/v1/milestones?${params.toString()}`).then(readJson);
       const list = Array.isArray(body.milestones) ? (body.milestones as MilestoneItem[]) : [];
       setMilestones(list);
+      if (cacheEnabled) { setCachedViewData("ms:loaded", true); setCachedViewData("ms:list", list); }
       setListError('');
       if (selectedRef.current) {
         const fresh = list.find((m) => m.id === selectedRef.current!.id);
@@ -316,8 +327,10 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
     } catch (err) {
       setListError(err instanceof Error ? err.message : String(err));
       return [];
+    } finally {
+      setListLoading(false);
     }
-  }, [fetcher, filterProjectId, includeArchived, setSelected]);
+  }, [fetcher, filterProjectId, includeArchived, setSelected, cacheEnabled]);
 
   useEffect(() => {
     void loadMilestones();
@@ -617,6 +630,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
         {listError ? <Message content={listError} variant="error" /> : null}
 
         <div data-testid="milestones-table" onClick={handleMsTableClick} style={{ minWidth: 0 }}>
+          <RegionLoading loading={listLoading} hasData={msTableRows.length > 0} text="正在加载里程碑…" minHeight={220}>
           <DataTable
             title="里程碑列表"
             columns={MS_COLUMNS}
@@ -631,6 +645,7 @@ export function MilestonesView(props?: { fetcher?: FieldsFetcher }) {
               if (m) openDetail(m);
             }}
           />
+          </RegionLoading>
         </div>
       </div>
 

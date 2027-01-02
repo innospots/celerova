@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import { AgentProfileNotFoundError, BotTokenNotFoundError, PermissionDeniedError, ValidationError } from './errors';
 import { getAgentProfileRow } from './agent-profile-store';
@@ -77,13 +77,13 @@ export function botTokenToApi(row: BotTokenTableRow): BotTokenDto {
   };
 }
 
-function assertAdmin(db: Database.Database, workspaceId: string, actorId: string): void {
+function assertAdmin(db: JsonDatabase, workspaceId: string, actorId: string): void {
   const role = getWorkspaceRole(db, actorId, workspaceId);
   if (role !== 'owner' && role !== 'admin') throw new PermissionDeniedError('workspace_admin_required');
 }
 
 function writeTokenAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; action: string; tokenId: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -107,7 +107,7 @@ function normalizeScopes(value: unknown): string[] {
 }
 
 export function issueBotToken(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; actorId: string; profileId: string;
     name?: string; scopes?: string[]; ttlDays?: number; nowIso?: string;
@@ -147,7 +147,7 @@ export function issueBotToken(
 }
 
 export function listBotTokens(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; profileId?: string },
 ): BotTokenDto[] {
   const rows = input.profileId
@@ -157,7 +157,7 @@ export function listBotTokens(
 }
 
 export function revokeBotToken(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; tokenId: string; actorId: string; nowIso?: string },
 ): BotTokenDto {
   assertAdmin(db, input.workspaceId, input.actorId);
@@ -177,7 +177,7 @@ export function revokeBotToken(
 }
 
 export function authenticateBotToken(
-  db: Database.Database,
+  db: JsonDatabase,
   rawSecret: string,
   nowIso?: string,
 ): BotTokenAuthContext | null {

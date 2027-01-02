@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import { AgentProfileNotFoundError, PermissionDeniedError, ValidationError, VersionConflictError } from './errors';
 import {
@@ -109,12 +109,12 @@ export function agentProfileToApi(
   };
 }
 
-export function getAgentProfileRow(db: Database.Database, profileId: string): AgentProfileTableRow | undefined {
+export function getAgentProfileRow(db: JsonDatabase, profileId: string): AgentProfileTableRow | undefined {
   return db.prepare('SELECT * FROM agent_profile WHERE id = ?').get(profileId) as AgentProfileTableRow | undefined;
 }
 
 export function getAgentProfileById(
-  db: Database.Database,
+  db: JsonDatabase,
   profileId: string,
   nowIso?: string,
 ): AgentProfileDto | null {
@@ -123,7 +123,7 @@ export function getAgentProfileById(
   return agentProfileToApi(row, { nowIso, activeRunCount: countActiveRunsForProfile(db, row.id) });
 }
 
-export function countActiveRunsForProfile(db: Database.Database, profileId: string): number {
+export function countActiveRunsForProfile(db: JsonDatabase, profileId: string): number {
   const row = db
     .prepare(
       "SELECT COUNT(*) AS c FROM run WHERE agent_profile_id = ? AND status IN ('queued','running','waiting_input','waiting_approval','paused')",
@@ -133,7 +133,7 @@ export function countActiveRunsForProfile(db: Database.Database, profileId: stri
 }
 
 export function listAgentProfiles(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; nowIso?: string },
 ): AgentProfileDto[] {
   const rows = db
@@ -145,7 +145,7 @@ export function listAgentProfiles(
   );
 }
 
-function assertWorkspaceAdmin(db: Database.Database, workspaceId: string, actorId: string): void {
+function assertWorkspaceAdmin(db: JsonDatabase, workspaceId: string, actorId: string): void {
   const role = getWorkspaceRole(db, actorId, workspaceId);
   if (role !== 'owner' && role !== 'admin') throw new PermissionDeniedError('workspace_admin_required');
 }
@@ -192,7 +192,7 @@ function normalizeAdapter(value: unknown): string {
   return value.trim();
 }
 
-function validateProjectIds(db: Database.Database, workspaceId: string, actorId: string, projectIds: unknown): string[] {
+function validateProjectIds(db: JsonDatabase, workspaceId: string, actorId: string, projectIds: unknown): string[] {
   if (projectIds === undefined) return [];
   if (!Array.isArray(projectIds) || !projectIds.every((id) => typeof id === 'string')) {
     throw new ValidationError('invalid_project_ids');
@@ -208,7 +208,7 @@ function validateProjectIds(db: Database.Database, workspaceId: string, actorId:
 }
 
 function writeProfileAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; action: string; profileId: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -219,7 +219,7 @@ function writeProfileAudit(
 }
 
 export function createAgentProfile(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     actorId: string;
@@ -294,7 +294,7 @@ export function createAgentProfile(
 }
 
 export function updateAgentProfile(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     profileId: string;

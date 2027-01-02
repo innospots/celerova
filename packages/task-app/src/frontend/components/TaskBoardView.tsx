@@ -14,6 +14,8 @@ import {
 import { coerceFieldValue } from '@celerova/task-core';
 import { MetaFieldInput } from '@pactor-app/blocks';
 import { Button, Checkbox, Input, Message, RadioGroup, Segmented } from '@pactor-app/ui/components';
+import { RegionLoading } from './RegionLoading';
+import { getCachedViewData, setCachedViewData } from '../view-data-cache';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
 import {
   DataGrid,
@@ -150,10 +152,12 @@ async function fetchTaskSnapshot(fetcher: FieldsFetcher, extraFilter: FilterAstN
 
 export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
   const fetcher = props?.fetcher ?? defaultFetcher;
+  const cacheEnabled = props?.fetcher == null;
   const [savedQuery, setSavedQuery] = useState<SavedQueryKey>('all');
-  const [tasks, setTasks] = useState<TaskViewModel[]>([]);
-  const [rawById, setRawById] = useState<Record<string, Record<string, unknown>>>({});
-  const [summary, setSummary] = useState<ProgressSummary | null>(null);
+  const [tasks, setTasks] = useState<TaskViewModel[]>(() => (cacheEnabled ? getCachedViewData("tb:tasks") ?? [] : []));
+  const [rawById, setRawById] = useState<Record<string, Record<string, unknown>>>(() => (cacheEnabled ? getCachedViewData("tb:raw") ?? {} : {}));
+  const [summary, setSummary] = useState<ProgressSummary | null>(() => (cacheEnabled ? getCachedViewData("tb:summary") ?? null : null));
+  const [boardLoading, setBoardLoading] = useState(() => (cacheEnabled ? !getCachedViewData("tb:loaded") : true));
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [deepLinkTargetId] = useState<string | null>(() =>
@@ -224,16 +228,28 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
     } catch (err) {
       setError(`查询失败：${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [fetcher, extraFilter, appliedSort, applyResult]);
+  }, [fetcher, extraFilter, appliedSort, applyResult, cacheEnabled]);
 
   useEffect(() => {
     let alive = true;
+    setBoardLoading(true);
     fetchTaskSnapshot(fetcher, extraFilter, appliedSort)
       .then((result) => {
-        if (alive) applyResult(result);
+        if (alive) {
+          applyResult(result);
+          if (cacheEnabled) {
+            setCachedViewData("tb:tasks", result.models);
+            setCachedViewData("tb:raw", result.rawById);
+            setCachedViewData("tb:summary", result.summary);
+            setCachedViewData("tb:loaded", true);
+          }
+        }
       })
       .catch((err: unknown) => {
         if (alive) setError(`查询失败：${err instanceof Error ? err.message : String(err)}`);
+      })
+      .finally(() => {
+        if (alive) setBoardLoading(false);
       });
     return () => {
       alive = false;
@@ -735,6 +751,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
           />
 
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16, minWidth: 0 }}>
+            <RegionLoading loading={boardLoading} hasData={kanbanCards.length > 0} text="正在加载任务看板…" minHeight={320}>
             <div className="ledger-pipeline ledger-status-board" style={{ minWidth: 0, width: '100%' }}>
               <Kanban
                 labels={kanbanLabelDefs}
@@ -747,6 +764,7 @@ export function TaskBoardView(props?: { fetcher?: FieldsFetcher }) {
                 height={420}
               />
             </div>
+            </RegionLoading>
 
             {selected && (
               <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, display: 'grid', gap: 12 }}>

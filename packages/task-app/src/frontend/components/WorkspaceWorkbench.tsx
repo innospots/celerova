@@ -1,6 +1,8 @@
 'use client';
 
 import { Badge, Button, Card, Flex, Icon, Input, Message, Progress, Select, Statistic, Text } from '@pactor-app/ui/components';
+import { RegionLoading } from './RegionLoading';
+import { getCachedViewData, setCachedViewData } from '../view-data-cache';
 import { buildPlanContextSources, type PlanChatResultData } from '../plan-chat';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@pactor-app/ui/ui';
 import { PlanChatPanel } from './PlanChatPanel';
@@ -147,13 +149,14 @@ export function WorkspaceWorkbench(props: {
 }) {
   const fetcher = props.fetcher ?? defaultFetcher;
   const currentUserId = props.currentUserId ?? 'u-1';
+  const cacheEnabled = props.fetcher == null;
 
-  const [projects, setProjects] = useState<ProjectBrief[]>([]);
-  const [members, setMembers] = useState<MemberBrief[]>([]);
-  const [tasks, setTasks] = useState<TaskRow[]>([]);
-  const [allLabels, setAllLabels] = useState<LabelBrief[]>([]);
-  const [milestones, setMilestones] = useState<Array<{ id: string; name?: string }>>([]);
-  const tasksRef = useRef<TaskRow[]>([]);
+  const [projects, setProjects] = useState<ProjectBrief[]>(() => (cacheEnabled ? getCachedViewData("ws:projects") ?? [] : []));
+  const [members, setMembers] = useState<MemberBrief[]>(() => (cacheEnabled ? getCachedViewData("ws:members") ?? [] : []));
+  const [tasks, setTasks] = useState<TaskRow[]>(() => (cacheEnabled ? getCachedViewData("ws:tasks") ?? [] : []));
+  const [allLabels, setAllLabels] = useState<LabelBrief[]>(() => (cacheEnabled ? getCachedViewData("ws:labels") ?? [] : []));
+  const [milestones, setMilestones] = useState<Array<{ id: string; name?: string }>>(() => (cacheEnabled ? getCachedViewData("ws:milestones") ?? [] : []));
+  const tasksRef = useRef<TaskRow[]>(tasks);
 
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'today' | 'mine' | 'review' | 'blocked'>('today');
@@ -163,6 +166,8 @@ export function WorkspaceWorkbench(props: {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(() => (cacheEnabled ? !getCachedViewData("ws:loaded") : true));
+  const [tableLoading, setTableLoading] = useState(false);
 
   const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
 
@@ -175,16 +180,34 @@ export function WorkspaceWorkbench(props: {
     if (message) setNotice(null);
   }, []);
 
+  useEffect(() => {
+    if (!cacheEnabled) return;
+    setCachedViewData("ws:tasks", tasks);
+    tasksRef.current = tasks;
+  }, [cacheEnabled, tasks]);
+  useEffect(() => {
+    if (!cacheEnabled) return;
+    setCachedViewData("ws:projects", projects);
+    setCachedViewData("ws:members", members);
+    setCachedViewData("ws:labels", allLabels);
+    setCachedViewData("ws:milestones", milestones);
+  }, [cacheEnabled, projects, members, allLabels, milestones]);
+
   const applyLoadedTasks = useCallback((next: TaskRow[]) => {
     tasksRef.current = next;
     setTasks(next);
   }, []);
 
   const loadTasks = useCallback(async () => {
-    const res = await fetcher('/api/v1/tasks?limit=200');
-    const body = await parseJson(res);
-    const rows = Array.isArray(body.rows) ? (body.rows as TaskRow[]) : [];
-    applyLoadedTasks(rows);
+    setTableLoading(true);
+    try {
+      const res = await fetcher('/api/v1/tasks?limit=200');
+      const body = await parseJson(res);
+      const rows = Array.isArray(body.rows) ? (body.rows as TaskRow[]) : [];
+      applyLoadedTasks(rows);
+    } finally {
+      setTableLoading(false);
+    }
   }, [applyLoadedTasks, fetcher]);
 
   useEffect(() => {
@@ -204,11 +227,13 @@ export function WorkspaceWorkbench(props: {
       setAllLabels(Array.isArray(lBody.labels) ? (lBody.labels as LabelBrief[]) : []);
     }).catch((e) => {
       if (!cancelled) showError(e instanceof Error ? e.message : String(e));
+    }).finally(() => {
+      if (!cancelled) { setInitialLoading(false); if (cacheEnabled) setCachedViewData("ws:loaded", true); }
     });
     return () => {
       cancelled = true;
     };
-  }, [applyLoadedTasks, fetcher, showError]);
+  }, [applyLoadedTasks, fetcher, showError, cacheEnabled]);
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) ?? null;
   const defaultProject = projects[0] ?? null;
@@ -636,6 +661,7 @@ export function WorkspaceWorkbench(props: {
 
           <div data-testid="workspace-main" style={{ display: 'grid', gap: 14, minWidth: 0 }}>
           <div data-testid="workspace-task-table" className="ledger-table-soft" style={{ minWidth: 0 }}>
+            <RegionLoading loading={initialLoading || tableLoading} hasData={tableRows.length > 0} text="正在加载任务数据…" minHeight={280}>
             <DataTableDeleteGuard
               onDelete={handleDeleteRow}
               resolveTitle={(id) => tasksRef.current.find((t) => t.id === id)?.title ?? id}
@@ -661,6 +687,7 @@ export function WorkspaceWorkbench(props: {
                 onRowsChange={(next) => void handleTableRowsChange(next)}
               />
             </DataTableDeleteGuard>
+            </RegionLoading>
           </div>
 
           <Card title="项目进度 / 风险摘要">

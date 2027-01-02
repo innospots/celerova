@@ -1,8 +1,9 @@
+import { withKvRoute } from "../../../../../../backend/kv-route";
 import { getShellHandlersForRequest } from "../../../../../../backend/task-handlers";
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function POST(request: Request, context: Context) {
+async function POST__Inner(request: Request, context: Context) {
   const shell = getShellHandlersForRequest(request);
   if (!shell.ok) return Response.json(shell.result.body, { status: shell.result.status });
   const { id } = await context.params;
@@ -11,10 +12,13 @@ export async function POST(request: Request, context: Context) {
   return Response.json(result.body, { status: result.status });
 }
 
-export async function DELETE(request: Request, context: Context) {
+async function DELETE__Inner(request: Request, context: Context) {
   const shell = getShellHandlersForRequest(request);
   if (!shell.ok) return Response.json(shell.result.body, { status: shell.result.status });
   const { id } = await context.params;
   const result = shell.collaboration.handleUnwatch(id);
   return Response.json(result.body, { status: result.status });
 }
+
+export const POST = withKvRoute(POST__Inner);
+export const DELETE = withKvRoute(DELETE__Inner);

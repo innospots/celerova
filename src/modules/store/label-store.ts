@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import {
   LabelNotFoundError,
@@ -78,7 +78,7 @@ function normalizeColor(value?: string): string {
 }
 
 function writeLabelAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; action: string; resourceType: string; resourceId: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -89,7 +89,7 @@ function writeLabelAudit(
 }
 
 export function createLabel(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; name: string; colorToken?: string },
 ): LabelRecord {
   return db.transaction(() => {
@@ -120,7 +120,7 @@ export function createLabel(
 }
 
 export function updateLabel(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; labelId: string; actorId: string; expectedVersion: number; name?: string; colorToken?: string; lifecycle?: 'active' | 'archived' },
 ): LabelRecord {
   return db.transaction(() => {
@@ -153,7 +153,7 @@ export function updateLabel(
 }
 
 export function listLabels(
-  db: Database.Database,
+  db: JsonDatabase,
   opts: { workspaceId: string; includeArchived?: boolean },
 ): Array<{ record: LabelRecord; taskCount: number }> {
   const where = opts.includeArchived ? 'workspace_id = ?' : "workspace_id = ? AND lifecycle = 'active'";
@@ -165,12 +165,12 @@ export function listLabels(
   }));
 }
 
-export function getLabelIdsForTask(db: Database.Database, taskId: string): string[] {
+export function getLabelIdsForTask(db: JsonDatabase, taskId: string): string[] {
   const rows = db.prepare('SELECT label_id FROM task_label WHERE task_id = ? ORDER BY rowid ASC').all(taskId) as Array<{ label_id: string }>;
   return rows.map((r) => r.label_id);
 }
 
-export function getLabelIdsForTasks(db: Database.Database, taskIds: string[]): Map<string, string[]> {
+export function getLabelIdsForTasks(db: JsonDatabase, taskIds: string[]): Map<string, string[]> {
   const map = new Map<string, string[]>();
   for (const id of taskIds) map.set(id, []);
   if (taskIds.length === 0) return map;
@@ -181,7 +181,7 @@ export function getLabelIdsForTasks(db: Database.Database, taskIds: string[]): M
   return map;
 }
 
-export function getLabelsForTask(db: Database.Database, taskId: string): LabelRecord[] {
+export function getLabelsForTask(db: JsonDatabase, taskId: string): LabelRecord[] {
   const rows = db.prepare(
     'SELECT l.* FROM task_label tl JOIN label l ON l.id = tl.label_id WHERE tl.task_id = ? ORDER BY l.created_at ASC, l.id ASC',
   ).all(taskId) as LabelTableRow[];
@@ -189,7 +189,7 @@ export function getLabelsForTask(db: Database.Database, taskId: string): LabelRe
 }
 
 export function setTaskLabelsInTransaction(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string; labelIds: string[]; expectedVersion: number },
 ): { row: TaskTableRow; labels: LabelRecord[] } {
   return db.transaction(() => {

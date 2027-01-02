@@ -18,6 +18,7 @@ import {
   Text,
   Textarea,
 } from '@pactor-app/ui/components';
+import { LoadingOverlay } from '@pactor-app/ui/components';
 import {
   Dialog,
   DialogContent,
@@ -557,7 +558,11 @@ export function TaskDetailPage(props: {
     return (
       <div data-testid="task-detail-state" style={{ display: 'grid', gap: 12, padding: 16 }}>
         {error ? <Message content={error} variant="error" /> : null}
-        {!error && <Text type="secondary">正在加载任务详情…</Text>}
+        {!error && (
+          <LoadingOverlay loading text="正在加载任务详情…">
+            <div style={{ minHeight: 200 }} />
+          </LoadingOverlay>
+        )}
         {error && (
           <Card>
             <Empty title="无法打开任务详情" description={error} />

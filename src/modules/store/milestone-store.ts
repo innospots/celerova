@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import type { StatusSchemeDefinition } from '@celerova/task-core';
 import {
@@ -149,13 +149,13 @@ function rowToRecord(row: MilestoneTableRow): MilestoneRecord {
   };
 }
 
-export function getMilestoneRecord(db: Database.Database, milestoneId: string): MilestoneRecord | null {
+export function getMilestoneRecord(db: JsonDatabase, milestoneId: string): MilestoneRecord | null {
   const row = db.prepare('SELECT * FROM milestone WHERE id = ?').get(milestoneId) as MilestoneTableRow | undefined;
   return row ? rowToRecord(row) : null;
 }
 
 function writeMilestoneAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; milestoneId: string; actorId: string; action: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -166,7 +166,7 @@ function writeMilestoneAudit(
 }
 
 function loadReadableMilestoneRow(
-  db: Database.Database,
+  db: JsonDatabase,
   milestoneId: string,
   actorId: string,
 ): { row: MilestoneTableRow; project: ProjectRecord } {
@@ -183,12 +183,12 @@ function assertVersion(row: MilestoneTableRow, expectedVersion: number): void {
   if (row.version !== expectedVersion) throw new VersionConflictError(row.id);
 }
 
-function assertStructurePermission(db: Database.Database, row: MilestoneTableRow, project: ProjectRecord, actorId: string): void {
+function assertStructurePermission(db: JsonDatabase, row: MilestoneTableRow, project: ProjectRecord, actorId: string): void {
   if (canManageProject(db, project, actorId) || row.owner_id === actorId) return;
   throw new PermissionDeniedError('milestone.manage.forbidden');
 }
 
-function assertMemberPermission(db: Database.Database, row: MilestoneTableRow, project: ProjectRecord, actorId: string): void {
+function assertMemberPermission(db: JsonDatabase, row: MilestoneTableRow, project: ProjectRecord, actorId: string): void {
   if (canEditProjectTasks(db, project, actorId) || row.owner_id === actorId) return;
   throw new PermissionDeniedError('milestone.members.forbidden');
 }
@@ -198,14 +198,14 @@ function assertMembershipMutable(row: MilestoneTableRow): void {
   if (row.lifecycle === 'achieved') throw new GuardRejectedError('milestone_achieved_locked');
 }
 
-function assertOwnerPrincipal(db: Database.Database, workspaceId: string, ownerId: string | null): void {
+function assertOwnerPrincipal(db: JsonDatabase, workspaceId: string, ownerId: string | null): void {
   if (ownerId === null) return;
   if (typeof ownerId !== 'string' || !getWorkspaceRole(db, ownerId, workspaceId)) {
     throw new ValidationError('invalid_milestone_owner');
   }
 }
 
-function listMemberJoinRows(db: Database.Database, milestoneId: string): MemberJoinRow[] {
+function listMemberJoinRows(db: JsonDatabase, milestoneId: string): MemberJoinRow[] {
   return db.prepare(
     `SELECT mt.task_id, mt.relation_role, mt.required, mt.exempted, mt.exempt_reason,
             t.title, t.code, t.status_category, t.due_day, t.estimate, t.version
@@ -215,7 +215,7 @@ function listMemberJoinRows(db: Database.Database, milestoneId: string): MemberJ
   ).all(milestoneId) as MemberJoinRow[];
 }
 
-export function computeMilestoneSummary(db: Database.Database, milestoneId: string, todayDay = todayDayInShanghai()): MilestoneSummary {
+export function computeMilestoneSummary(db: JsonDatabase, milestoneId: string, todayDay = todayDayInShanghai()): MilestoneSummary {
   const rawRows = listMemberJoinRows(db, milestoneId);
   const seen = new Set<string>();
   const rows = rawRows.filter((r) => {
@@ -320,7 +320,7 @@ function buildSnapshot(
 }
 
 function persistMilestoneUpdate(
-  db: Database.Database,
+  db: JsonDatabase,
   row: MilestoneTableRow,
   patch: {
     title?: string; goal?: string; owner_id?: string | null; target_day?: string | null; lifecycle?: MilestoneLifecycle;
@@ -353,7 +353,7 @@ function persistMilestoneUpdate(
 }
 
 function linkTasksInternal(
-  db: Database.Database,
+  db: JsonDatabase,
   row: MilestoneTableRow,
   taskIds: string[],
   primary: boolean | undefined,
@@ -384,7 +384,7 @@ function linkTasksInternal(
 }
 
 function autoAchieveIfEligible(
-  db: Database.Database,
+  db: JsonDatabase,
   row: MilestoneTableRow,
   actorId: string,
   now: string,
@@ -403,7 +403,7 @@ function autoAchieveIfEligible(
 }
 
 export function createMilestone(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; projectId: string; actorId: string; title: string; goal?: string; targetDay?: string | null;
     ownerId?: string | null; acceptanceCriteria?: string; acceptanceMode?: 'manual' | 'auto'; taskIds?: string[];
@@ -444,7 +444,7 @@ export function createMilestone(
 }
 
 export function updateMilestone(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     milestoneId: string; actorId: string; expectedVersion: number; title?: string; goal?: string; targetDay?: string | null;
     ownerId?: string | null; acceptanceCriteria?: string; acceptanceMode?: 'manual' | 'auto'; lifecycle?: MilestoneLifecycle;
@@ -508,7 +508,7 @@ export function updateMilestone(
 }
 
 export function archiveMilestone(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { milestoneId: string; actorId: string; expectedVersion: number },
 ): MilestoneRecord {
   return db.transaction(() => {
@@ -527,7 +527,7 @@ export function archiveMilestone(
 }
 
 export function addTasksToMilestone(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     milestoneId: string; actorId: string; expectedVersion: number; taskIds?: string[]; primary?: boolean;
     newTasks?: Array<{ title: string }>;
@@ -568,7 +568,7 @@ export function addTasksToMilestone(
 }
 
 export function updateMilestoneTaskLink(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     milestoneId: string; taskId: string; actorId: string; expectedVersion: number;
     primary?: boolean; required?: boolean; exempted?: boolean; exemptReason?: string;
@@ -613,7 +613,7 @@ export function updateMilestoneTaskLink(
 }
 
 export function removeTaskFromMilestone(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { milestoneId: string; taskId: string; actorId: string; expectedVersion: number },
 ): MilestoneRecord {
   return db.transaction(() => {
@@ -634,7 +634,7 @@ export function removeTaskFromMilestone(
 }
 
 export function listVisibleMilestones(
-  db: Database.Database,
+  db: JsonDatabase,
   opts: { workspaceId: string; actorId: string; projectId?: string; includeArchived?: boolean },
 ): MilestoneRecord[] {
   const clauses = ['workspace_id = ?'];
@@ -658,7 +658,7 @@ export function listVisibleMilestones(
     .map(rowToRecord);
 }
 
-export function listMilestoneTasks(db: Database.Database, milestoneId: string, opts?: { category?: string }): TaskTableRow[] {
+export function listMilestoneTasks(db: JsonDatabase, milestoneId: string, opts?: { category?: string }): TaskTableRow[] {
   const rows = db.prepare(
     `SELECT t.* FROM milestone_task mt JOIN task t ON t.id = mt.task_id
      WHERE mt.milestone_id = ? AND t.archived_at IS NULL
@@ -668,13 +668,13 @@ export function listMilestoneTasks(db: Database.Database, milestoneId: string, o
   return rows;
 }
 
-export function listTaskMilestoneLinks(db: Database.Database, milestoneId: string): Array<{ taskId: string; relationRole: string; required: boolean; exempted: boolean; exemptReason: string }> {
+export function listTaskMilestoneLinks(db: JsonDatabase, milestoneId: string): Array<{ taskId: string; relationRole: string; required: boolean; exempted: boolean; exemptReason: string }> {
   const rows = db.prepare('SELECT task_id, relation_role, required, exempted, exempt_reason FROM milestone_task WHERE milestone_id = ?').all(milestoneId) as Array<{ task_id: string; relation_role: string; required: number; exempted: number; exempt_reason: string }>;
   return rows.map((r) => ({ taskId: r.task_id, relationRole: r.relation_role, required: r.required === 1, exempted: r.exempted === 1, exemptReason: r.exempt_reason }));
 }
 
 /** 在任务状态迁移事务内调用：检查该任务所属 auto 里程碑是否满足自动达成条件 */
-export function refreshAutoMilestonesAfterTaskChange(db: Database.Database, taskId: string, now: string): void {
+export function refreshAutoMilestonesAfterTaskChange(db: JsonDatabase, taskId: string, now: string): void {
   const milestones = db.prepare(
     `SELECT m.* FROM milestone m JOIN milestone_task mt ON mt.milestone_id = m.id
      WHERE mt.task_id = ? AND m.acceptance_mode = 'auto' AND m.lifecycle IN ('active', 'pending_acceptance') AND m.archived_at IS NULL`,

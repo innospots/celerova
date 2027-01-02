@@ -6,8 +6,9 @@ import { withShell } from "@pactor-app/shell/next";
 
 
 const nextConfig: NextConfig = withShell({
+  outputFileTracingRoot: path.resolve(import.meta.dirname, "../.."),
   turbopack: {
-    root: path.resolve(import.meta.dirname, "../../.."),
+    root: path.resolve(import.meta.dirname, "../.."),
   },
   transpilePackages: [
     "task-app",
@@ -29,7 +30,6 @@ const nextConfig: NextConfig = withShell({
     "@pactor-pro/i18n",
     "@pactor-pro/license",
   ],
-  serverExternalPackages: ["better-sqlite3"],
   async redirects() {
     return [
       { source: "/", destination: "/workspace", permanent: false },

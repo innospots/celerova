@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
+import type { JsonDatabase } from '../src/modules/store/json-database';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { openTaskDatabase } from '../src/modules/store/sqlite-store';
@@ -21,7 +22,7 @@ import {
 } from '../src/modules/store/organization-store';
 
 const tmpFiles: string[] = [];
-const openDbs: Array<Database.Database> = [];
+const openDbs: Array<JsonDatabase> = [];
 
 afterEach(() => {
   while (openDbs.length) openDbs.pop()!.close();
@@ -30,16 +31,18 @@ afterEach(() => {
     for (const suffix of ['', '-wal', '-shm']) {
       if (fs.existsSync(f + suffix)) fs.rmSync(f + suffix, { force: true });
     }
+    const jsonDir = f.replace(/\.(sqlite3?|db)$/i, '') + '-json';
+    if (fs.existsSync(jsonDir)) fs.rmSync(jsonDir, { recursive: true, force: true });
   }
 });
 
-function trackDb(db: Database.Database) {
+function trackDb(db: JsonDatabase) {
   openDbs.push(db);
   return db;
 }
 
 function createLegacyV1Db(file: string) {
-  const legacy = new Database(file);
+  const legacy = new DatabaseSync(file);
   legacy.exec(`
     CREATE TABLE task (
       id TEXT PRIMARY KEY,

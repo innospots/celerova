@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -40,7 +40,7 @@ describe('filterAST -> 参数化 SQL 编译（真实 SQLite 执行）', () => {
   });
 
   it('嵌套 AND/OR 加括号分组、token 转范围参数并在真实 SQLite 执行返回正确行', () => {
-    const db = new Database(':memory:');
+    const db = new DatabaseSync(':memory:');
     try {
       db.exec('CREATE TABLE items (id TEXT, title TEXT, priority TEXT, assignee_id TEXT, due_day TEXT, budget REAL, secret_budget REAL)');
       const insert = db.prepare('INSERT INTO items VALUES (?, ?, ?, ?, ?, ?, ?)');
@@ -140,7 +140,7 @@ describe('filterAST -> 参数化 SQL 编译（真实 SQLite 执行）', () => {
 
 describe('安全边界与日期/搜索补充边界', () => {
   it('LIKE 通配符 %、_ 与反斜杠经 ESCAPE 转义在真实 SQLite 只匹配字面量', () => {
-    const db = new Database(':memory:');
+    const db = new DatabaseSync(':memory:');
     try {
       db.exec('CREATE TABLE items (title TEXT)');
       const insert = db.prepare('INSERT INTO items VALUES (?)');

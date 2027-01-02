@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import type { StatusSchemeDefinition } from '@celerova/task-core';
 import {
@@ -172,13 +172,13 @@ export function findStatusPath(
   return null;
 }
 
-function requireReadableTaskRow(db: Database.Database, taskId: string, actorId: string, workspaceId: string): { row: TaskTableRow; project: ProjectRecord } {
+function requireReadableTaskRow(db: JsonDatabase, taskId: string, actorId: string, workspaceId: string): { row: TaskTableRow; project: ProjectRecord } {
   const found = getVisibleTaskContext(db, taskId, actorId);
   if (!found || found.row.workspace_id !== workspaceId) throw new TaskNotFoundError(taskId);
   return { row: found.row, project: found.project };
 }
 
-function assertCanContribute(db: Database.Database, project: ProjectRecord, row: TaskTableRow, actorId: string): void {
+function assertCanContribute(db: JsonDatabase, project: ProjectRecord, row: TaskTableRow, actorId: string): void {
   if (canEditProjectTasks(db, project, actorId) || row.owner_id === actorId || row.assignee_id === actorId) return;
   throw new PermissionDeniedError('artifact.contribute.forbidden');
 }
@@ -197,7 +197,7 @@ function normalizeLinks(value: unknown): string[] {
 }
 
 function writeReviewActivity(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; taskId: string; actorId: string; activityKind: string; action: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare('INSERT INTO activity (id, task_id, kind, payload_json, created_at) VALUES (?, ?, ?, ?, ?)').run(
@@ -211,7 +211,7 @@ function writeReviewActivity(
 }
 
 function stepTaskAlongPath(
-  db: Database.Database,
+  db: JsonDatabase,
   taskId: string,
   path: string[],
   scheme: StatusSchemeDefinition,
@@ -236,7 +236,7 @@ function findPathToCategory(scheme: StatusSchemeDefinition, fromStatusId: string
 }
 
 function insertArtifactInternal(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; taskId: string; actorId: string; title?: string; summary?: string; links?: unknown; runId?: string | null; submittedByOverride?: string; nowIso?: string },
   row: TaskTableRow,
 ): ArtifactRecord {
@@ -277,7 +277,7 @@ function insertArtifactInternal(
 }
 
 function submitReviewInternal(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; taskId: string; actorId: string; artifactId?: string; reviewerId?: string; criteria?: string; schemeForType: SchemeForType; nowIso?: string },
   row: TaskTableRow,
   project: ProjectRecord,
@@ -345,7 +345,7 @@ function submitReviewInternal(
 }
 
 export function createArtifactVersion(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; taskId: string; actorId: string; title?: string; summary?: string; links?: unknown; runId?: string | null;
     submitForReview?: boolean; reviewerId?: string; criteria?: string; schemeForType: SchemeForType;
@@ -366,7 +366,7 @@ export function createArtifactVersion(
 }
 
 export function submitReview(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; taskId: string; actorId: string; artifactId?: string; reviewerId?: string; criteria?: string; schemeForType: SchemeForType },
 ): { review: ReviewRecord; artifact: ArtifactRecord; row: TaskTableRow } {
   return db.transaction(() => {
@@ -379,7 +379,7 @@ export function submitReview(
   })();
 }
 
-export function listArtifactsForTask(db: Database.Database, input: { taskId: string; actorId: string }): ArtifactRecord[] {
+export function listArtifactsForTask(db: JsonDatabase, input: { taskId: string; actorId: string }): ArtifactRecord[] {
   const found = getVisibleTaskContext(db, input.taskId, input.actorId);
   if (!found) throw new TaskNotFoundError(input.taskId);
   const rows = db.prepare('SELECT * FROM artifact WHERE task_id = ? ORDER BY artifact_version DESC, created_at DESC').all(input.taskId) as ArtifactRow[];
@@ -387,7 +387,7 @@ export function listArtifactsForTask(db: Database.Database, input: { taskId: str
 }
 
 export function listReviewsWithArtifacts(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string },
 ): Array<{ review: ReviewRecord; artifact: ArtifactRecord | null }> {
   const found = getVisibleTaskContext(db, input.taskId, input.actorId);
@@ -401,7 +401,7 @@ export function listReviewsWithArtifacts(
 }
 
 export function decideReview(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; taskId: string; reviewId: string; actorId: string; decision: ReviewDecision;
     reviewNote?: string; expectedVersion: number; schemeForType: SchemeForType;

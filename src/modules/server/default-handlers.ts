@@ -21,6 +21,7 @@ import { createRunHandlers } from './run-handlers';
 import { createBotTokenHandlers } from './bot-token-handlers';
 import { createCapabilitiesHandlers } from './capabilities-handlers';
 import { createWorkspacePlanHandlers } from './workspace-plan-handlers';
+import { getCurrentKvDatabase } from './kv-dataset-store';
 
 type TaskHandlers = ReturnType<typeof createTaskHandlers>;
 type ProjectHandlers = ReturnType<typeof createProjectHandlers>;
@@ -29,6 +30,8 @@ type FieldHandlers = ReturnType<typeof createFieldHandlers>;
 const globalStore = globalThis as unknown as {
   __celerovaTaskDb?: TaskDatabase;
   __celerovaTaskHandlers?: TaskHandlers;
+  __celerovaTaskHandlersDb?: TaskDatabase;
+  __celerovaKvDbRef?: TaskDatabase;
   __celerovaProjectHandlers?: ProjectHandlers;
   __celerovaProjectHandlersDb?: TaskDatabase;
 };
@@ -73,6 +76,14 @@ function ensureSeedTeammateProjectAccess(db: TaskDatabase): void {
 }
 
 export function getDefaultTaskDatabase(): TaskDatabase {
+  const kvDb = getCurrentKvDatabase();
+  if (kvDb) {
+    if (globalStore.__celerovaKvDbRef !== kvDb) {
+      globalStore.__celerovaKvDbRef = kvDb;
+      seedIfEmpty(kvDb);
+    }
+    return kvDb;
+  }
   if (!globalStore.__celerovaTaskDb) {
     const dbPath = process.env.TASK_DB_PATH || path.join(process.cwd(), '.data', 'tasks.sqlite');
     if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -84,8 +95,11 @@ export function getDefaultTaskDatabase(): TaskDatabase {
 }
 
 export function getDefaultTaskHandlers(): TaskHandlers {
-  if (globalStore.__celerovaTaskHandlers) return globalStore.__celerovaTaskHandlers;
   const db = getDefaultTaskDatabase();
+  if (globalStore.__celerovaTaskHandlers && globalStore.__celerovaTaskHandlersDb === db) {
+    return globalStore.__celerovaTaskHandlers;
+  }
+  globalStore.__celerovaTaskHandlersDb = db;
   globalStore.__celerovaTaskHandlers = createTaskHandlers({
     db,
     scheme: DEFAULT_SCHEME,

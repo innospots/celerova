@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import { RunNotFoundError } from './errors';
 import { getVisibleTaskContext } from './task-store';
@@ -38,7 +38,7 @@ function parseAcceptanceCriteria(data: Record<string, unknown>): string[] {
   return [];
 }
 
-export function buildBotTaskFields(db: Database.Database, taskRow: TaskTableRow): BotTaskFields {
+export function buildBotTaskFields(db: JsonDatabase, taskRow: TaskTableRow): BotTaskFields {
   let data: Record<string, unknown> = {};
   try {
     const parsed: unknown = JSON.parse(taskRow.data_json || '{}');
@@ -106,7 +106,7 @@ export function buildBotTaskFields(db: Database.Database, taskRow: TaskTableRow)
 }
 
 export function getRunExecutionContext(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { runId: string; actorId: string },
 ): { runRow: RunTableRow; task: BotTaskFields } {
   const runRow = db.prepare('SELECT * FROM run WHERE id = ?').get(input.runId) as RunTableRow | undefined;

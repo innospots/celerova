@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 export const DEFAULT_WORKSPACE_ID = 'ws-default';
 export const DEFAULT_PROJECT_ID = 'proj-default';
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS outbox (
 );
 `;
 
-function addColumnIfMissing(db: Database.Database, table: string, definition: string): void {
+function addColumnIfMissing(db: JsonDatabase, table: string, definition: string): void {
   const name = definition.split(/\s+/)[0]!;
   const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
   if (!columns.some((col) => col.name === name)) {
@@ -58,7 +58,7 @@ function addColumnIfMissing(db: Database.Database, table: string, definition: st
   }
 }
 
-function migrateToV2(db: Database.Database): void {
+function migrateToV2(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS workspace (
   id TEXT PRIMARY KEY,
@@ -179,7 +179,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_ws_created ON audit_event(workspace_id, cre
 `);
 }
 
-function migrateToV3(db: Database.Database): void {
+function migrateToV3(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS field_def (
   id TEXT PRIMARY KEY,
@@ -255,7 +255,7 @@ CREATE INDEX IF NOT EXISTS idx_field_def_ws_lifecycle ON field_def(workspace_id,
   ).run(DEFAULT_PROJECT_ID, 'u-1', 'admin', now, DEFAULT_PROJECT_ID);
 }
 
-function migrateToV4(db: Database.Database): void {
+function migrateToV4(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS milestone (
   id TEXT PRIMARY KEY,
@@ -296,7 +296,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_milestone_task_primary ON milestone_task(t
 `);
 }
 
-function migrateToV5(db: Database.Database): void {
+function migrateToV5(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS comment (
   id TEXT PRIMARY KEY,
@@ -344,7 +344,7 @@ CREATE INDEX IF NOT EXISTS idx_task_participant_task ON task_participant(task_id
 `);
 }
 
-function migrateToV6(db: Database.Database): void {
+function migrateToV6(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS notification (
   id TEXT PRIMARY KEY,
@@ -377,7 +377,7 @@ CREATE TABLE IF NOT EXISTS notification_preference (
 `);
 }
 
-function migrateToV7(db: Database.Database): void {
+function migrateToV7(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS label (
   id TEXT PRIMARY KEY,
@@ -402,7 +402,7 @@ CREATE INDEX IF NOT EXISTS idx_task_label_label ON task_label(label_id, task_id)
 `);
 }
 
-function migrateToV8(db: Database.Database): void {
+function migrateToV8(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS saved_query (
   id TEXT PRIMARY KEY,
@@ -444,7 +444,7 @@ CREATE INDEX IF NOT EXISTS idx_navigation_owner ON navigation_entry(workspace_id
 `);
 }
 
-function migrateToV9(db: Database.Database): void {
+function migrateToV9(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS artifact (
   id TEXT PRIMARY KEY,
@@ -486,7 +486,7 @@ CREATE INDEX IF NOT EXISTS idx_review_reviewer ON review(reviewer_id, status);
 `);
 }
 
-function migrateToV10(db: Database.Database): void {
+function migrateToV10(db: JsonDatabase): void {
   addColumnIfMissing(db, 'task', 'parent_id TEXT');
   db.exec(`
 CREATE TABLE IF NOT EXISTS relation (
@@ -506,7 +506,7 @@ CREATE INDEX IF NOT EXISTS idx_task_parent_id ON task(parent_id);
 `);
 }
 
-function migrateToV11(db: Database.Database): void {
+function migrateToV11(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS agent_profile (
   id TEXT PRIMARY KEY,
@@ -571,7 +571,7 @@ CREATE INDEX IF NOT EXISTS idx_run_event_run_attempt ON run_event(run_id, attemp
 `);
 }
 
-function migrateToV12(db: Database.Database): void {
+function migrateToV12(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS bot_api_token (
   id TEXT PRIMARY KEY,
@@ -594,7 +594,7 @@ CREATE INDEX IF NOT EXISTS idx_bot_token_principal ON bot_api_token(workspace_id
 `);
 }
 
-const MIGRATIONS: Array<{ version: number; name: string; up: (db: Database.Database) => void }> = [
+const MIGRATIONS: Array<{ version: number; name: string; up: (db: JsonDatabase) => void }> = [
   { version: 1, name: '001-initial-task-tables', up: (db) => db.exec(V1_SCHEMA_SQL) },
   { version: 2, name: '002-workspace-project-task-core', up: migrateToV2 },
   { version: 3, name: '003-field-dictionary-and-demo-session', up: migrateToV3 },
@@ -609,7 +609,9 @@ const MIGRATIONS: Array<{ version: number; name: string; up: (db: Database.Datab
   { version: 12, name: '012-bot-api-tokens', up: migrateToV12 },
 ];
 
-export function runTaskMigrations(db: Database.Database): void {
+export const LATEST_MIGRATION_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
+
+export function runTaskMigrations(db: JsonDatabase): void {
   db.exec(`
 CREATE TABLE IF NOT EXISTS schema_migration (
   version INTEGER PRIMARY KEY,

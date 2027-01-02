@@ -1,0 +1,9 @@
+dsl: "1.0"
+page:
+  id: themes
+  title: 主题设置
+body:
+  type: SkinGallery
+  props:
+    allowDefault: false
+    defaultSkin: "yue-po"

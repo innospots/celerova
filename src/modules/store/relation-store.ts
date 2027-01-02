@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import {
   GuardRejectedError,
@@ -56,7 +56,7 @@ function rowToRelation(row: RelationRow): RelationRecord {
 
 /** 内部任务可见性判断（不依赖 task-store，避免循环 import） */
 function loadVisibleTask(
-  db: Database.Database,
+  db: JsonDatabase,
   taskId: string,
   actorId: string,
 ): { row: TaskTableRow; project: ProjectRecord } | null {
@@ -69,7 +69,7 @@ function loadVisibleTask(
 }
 
 function writeRelationActivity(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; taskId: string; actorId: string; kind: string; action: string; payload: Record<string, unknown>; now: string },
 ): void {
   if (input.kind !== 'audit_only') {
@@ -85,7 +85,7 @@ function writeRelationActivity(
 }
 
 export function setTaskParent(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string; parentId: string | null; expectedVersion: number },
 ): TaskTableRow {
   return db.transaction(() => {
@@ -132,7 +132,7 @@ export function setTaskParent(
 }
 
 export function addTaskRelation(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string; targetTaskId: string; type?: RelationType },
 ): { relation: RelationRecord; created: boolean } {
   return db.transaction(() => {
@@ -190,7 +190,7 @@ export function addTaskRelation(
 }
 
 export function deleteTaskRelation(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; relationId: string; actorId: string; expectedVersion: number },
 ): void {
   return db.transaction(() => {
@@ -238,7 +238,7 @@ function toItemView(rel: RelationRow, otherTaskId: string, visibleTask: TaskTabl
 }
 
 export function getTaskRelationsView(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string },
 ): {
   dependencies: RelationItemView[];
@@ -296,7 +296,7 @@ export function getTaskRelationsView(
 }
 
 export function listTaskChildren(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string },
 ): {
   items: Array<Record<string, unknown>>;

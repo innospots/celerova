@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import { NavigationEntryNotFoundError, ValidationError, VersionConflictError } from './errors';
 
@@ -53,7 +53,7 @@ function rowToRecord(row: NavigationRow): NavigationEntryRecord {
 }
 
 function writeNavAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; action: string; entryId: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -63,14 +63,14 @@ function writeNavAudit(
     .run(randomUUID(), input.action, JSON.stringify({ ...input.payload, entryId: input.entryId }), input.now);
 }
 
-export function listNavigationEntriesForOwner(db: Database.Database, workspaceId: string, ownerId: string): NavigationEntryRecord[] {
+export function listNavigationEntriesForOwner(db: JsonDatabase, workspaceId: string, ownerId: string): NavigationEntryRecord[] {
   const rows = db.prepare('SELECT * FROM navigation_entry WHERE workspace_id = ? AND owner_id = ? ORDER BY sort_order ASC, created_at ASC, id ASC')
     .all(workspaceId, ownerId) as NavigationRow[];
   return rows.map(rowToRecord);
 }
 
 export function upsertNavigationPin(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; actorId: string; kind: NavigationKind; refId: string; fieldId: string;
     title: string; defaultView?: string; sortOrder?: number;
@@ -109,14 +109,14 @@ export function upsertNavigationPin(
   })();
 }
 
-function loadOwnedEntry(db: Database.Database, workspaceId: string, id: string, actorId: string): NavigationRow {
+function loadOwnedEntry(db: JsonDatabase, workspaceId: string, id: string, actorId: string): NavigationRow {
   const row = db.prepare('SELECT * FROM navigation_entry WHERE id = ?').get(id) as NavigationRow | undefined;
   if (!row || row.workspace_id !== workspaceId || row.owner_id !== actorId) throw new NavigationEntryNotFoundError(id);
   return row;
 }
 
 export function updateNavigationEntryRecord(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; id: string; actorId: string; expectedVersion: number; title?: string; sortOrder?: number; defaultView?: string },
 ): NavigationEntryRecord {
   return db.transaction(() => {
@@ -143,7 +143,7 @@ export function updateNavigationEntryRecord(
 }
 
 export function deleteNavigationEntryRecord(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; id: string; actorId: string; expectedVersion: number },
 ): void {
   return db.transaction(() => {

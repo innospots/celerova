@@ -1,8 +1,9 @@
+import { withKvRoute } from "../../../../../backend/kv-route";
 import { getShellHandlersForRequest } from "../../../../../backend/task-handlers";
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function GET(request: Request, context: Context) {
+async function GET__Inner(request: Request, context: Context) {
   const shell = getShellHandlersForRequest(request);
   if (!shell.ok) return Response.json(shell.result.body, { status: shell.result.status });
   const { id } = await context.params;
@@ -10,7 +11,7 @@ export async function GET(request: Request, context: Context) {
   return Response.json(result.body, { status: result.status });
 }
 
-export async function PATCH(request: Request, context: Context) {
+async function PATCH__Inner(request: Request, context: Context) {
   const shell = getShellHandlersForRequest(request);
   if (!shell.ok) return Response.json(shell.result.body, { status: shell.result.status });
   const { id } = await context.params;
@@ -19,7 +20,7 @@ export async function PATCH(request: Request, context: Context) {
   return Response.json(result.body, { status: result.status });
 }
 
-export async function DELETE(request: Request, context: Context) {
+async function DELETE__Inner(request: Request, context: Context) {
   const shell = getShellHandlersForRequest(request);
   if (!shell.ok) return Response.json(shell.result.body, { status: shell.result.status });
   const { id } = await context.params;
@@ -30,3 +31,7 @@ export async function DELETE(request: Request, context: Context) {
   const result = shell.task.handleArchiveTask(id, { expectedVersion: fromBody ?? fromQuery });
   return Response.json(result.body, { status: result.status });
 }
+
+export const GET = withKvRoute(GET__Inner);
+export const PATCH = withKvRoute(PATCH__Inner);
+export const DELETE = withKvRoute(DELETE__Inner);

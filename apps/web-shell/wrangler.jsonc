@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "celerova-task-platform",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "ec6d7bd31c33aacb70905c2f179be1dd",
+  "workers_dev": true,
+  "alias": {
+    "fs": "./src/cloudflare/fs-shim.ts",
+    "node:fs": "./src/cloudflare/fs-shim.ts",
+    "fs/promises": "./src/cloudflare/fs-promises-shim.ts",
+    "node:fs/promises": "./src/cloudflare/fs-promises-shim.ts"
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "TASK_KV",
+      "id": "623fc5921f1f4237b3f8d0b40a833cb0",
+      "preview_id": "b76e159ef11c4887a0a43d1638c4dde9"
+    },
+    {
+      "binding": "NEXT_INC_CACHE_KV",
+      "id": "623fc5921f1f4237b3f8d0b40a833cb0",
+      "preview_id": "b76e159ef11c4887a0a43d1638c4dde9"
+    }
+  ]
+}

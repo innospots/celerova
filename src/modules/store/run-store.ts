@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 import type { StatusSchemeDefinition } from '@celerova/task-core';
 
 import {
@@ -162,21 +162,21 @@ export function runEventToApi(row: RunEventTableRow): RunEventDto {
   };
 }
 
-export function getRunRow(db: Database.Database, runId: string): RunTableRow | undefined {
+export function getRunRow(db: JsonDatabase, runId: string): RunTableRow | undefined {
   return db.prepare('SELECT * FROM run WHERE id = ?').get(runId) as RunTableRow | undefined;
 }
 
-function botNameOf(db: Database.Database, principalId: string): string | undefined {
+function botNameOf(db: JsonDatabase, principalId: string): string | undefined {
   const row = db.prepare('SELECT name FROM principal WHERE id = ?').get(principalId) as { name: string } | undefined;
   return row?.name;
 }
 
-function dtoOf(db: Database.Database, row: RunTableRow, nowIso?: string): RunDto {
+function dtoOf(db: JsonDatabase, row: RunTableRow, nowIso?: string): RunDto {
   return runToApi(row, { nowIso, botName: botNameOf(db, row.bot_principal_id) });
 }
 
 function insertRunEvent(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     runId: string; attempt: number; eventId?: string; type: string; level?: string; message?: string;
     payload?: Record<string, unknown>; isStale?: boolean; now: string;
@@ -203,7 +203,7 @@ function insertRunEvent(
 }
 
 function writeRunAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; action: string; runId: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -229,20 +229,20 @@ function assertProgress(value: unknown): void {
   }
 }
 
-function loadTaskForUser(db: Database.Database, taskId: string, actorId: string) {
+function loadTaskForUser(db: JsonDatabase, taskId: string, actorId: string) {
   const ctx = getVisibleTaskContext(db, taskId, actorId);
   if (!ctx) throw new TaskNotFoundError(taskId);
   return ctx;
 }
 
-function loadRunForActor(db: Database.Database, runId: string, actorId: string): RunTableRow {
+function loadRunForActor(db: JsonDatabase, runId: string, actorId: string): RunTableRow {
   const run = getRunRow(db, runId);
   if (!run) throw new RunNotFoundError(runId);
   if (!getVisibleTaskContext(db, run.task_id, actorId)) throw new RunNotFoundError(runId);
   return run;
 }
 
-function pickHumanRecipients(db: Database.Database, taskRow: TaskTableRow, triggeredBy: string | null): string[] {
+function pickHumanRecipients(db: JsonDatabase, taskRow: TaskTableRow, triggeredBy: string | null): string[] {
   const out: string[] = [];
   for (const candidate of [triggeredBy, taskRow.owner_id]) {
     if (!candidate || out.includes(candidate)) continue;
@@ -252,7 +252,7 @@ function pickHumanRecipients(db: Database.Database, taskRow: TaskTableRow, trigg
   return out;
 }
 
-function pickHumanRecipient(db: Database.Database, taskRow: TaskTableRow, triggeredBy: string | null): string | null {
+function pickHumanRecipient(db: JsonDatabase, taskRow: TaskTableRow, triggeredBy: string | null): string | null {
   for (const candidate of [taskRow.owner_id, triggeredBy]) {
     if (!candidate) continue;
     const p = db.prepare("SELECT id FROM principal WHERE id = ? AND kind = 'user' AND status = 'active'").get(candidate) as { id: string } | undefined;
@@ -262,7 +262,7 @@ function pickHumanRecipient(db: Database.Database, taskRow: TaskTableRow, trigge
 }
 
 function markRunLost(
-  db: Database.Database,
+  db: JsonDatabase,
   run: RunTableRow,
   now: string,
   reasonText: string,
@@ -295,7 +295,7 @@ function markRunLost(
   }
 }
 
-export function sweepExpiredRunsForTask(db: Database.Database, taskId: string, nowIso: string): number {
+export function sweepExpiredRunsForTask(db: JsonDatabase, taskId: string, nowIso: string): number {
   const expired = db
     .prepare("SELECT * FROM run WHERE task_id = ? AND status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?")
     .all(taskId, nowIso) as RunTableRow[];
@@ -306,7 +306,7 @@ export function sweepExpiredRunsForTask(db: Database.Database, taskId: string, n
 }
 
 export function createRun(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string; profileId: string; workspaceId?: string; nowIso?: string },
 ): RunDto {
   const now = input.nowIso ?? new Date().toISOString();
@@ -345,7 +345,7 @@ export function createRun(
 }
 
 export function claimRun(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { runId: string; actorId: string; botPrincipalId?: string; leaseTtlSeconds?: number; nowIso?: string },
 ): { run: RunDto; leaseToken: string } {
   const now = input.nowIso ?? new Date().toISOString();
@@ -378,7 +378,7 @@ export function claimRun(
 }
 
 export function heartbeatRun(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { runId: string; actorId: string; leaseToken: string; progress?: number; step?: string; extendLeaseSeconds?: number; nowIso?: string },
 ): { outcome: 'ok' | 'stale' | 'expired'; run: RunDto } {
   const now = input.nowIso ?? new Date().toISOString();
@@ -430,7 +430,7 @@ export interface RunEventInput {
 }
 
 export function appendRunEvents(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { runId: string; actorId: string; leaseToken: string; events: RunEventInput[]; nowIso?: string },
 ): { stale: boolean; inserted: number; duplicates: number; run: RunDto } {
   const now = input.nowIso ?? new Date().toISOString();
@@ -486,7 +486,7 @@ export function appendRunEvents(
 }
 
 export function reportRunStatus(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     runId: string; actorId: string; leaseToken: string; status: string; message?: string; progress?: number; nowIso?: string;
     artifact?: { title?: string; summary?: string; links?: unknown };
@@ -661,7 +661,7 @@ export function reportRunStatus(
 }
 
 export function controlRun(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { runId: string; actorId: string; action: string; expectedVersion: number; reason?: string; nowIso?: string },
 ): {
   action: string; applied: boolean; requested?: boolean; message?: string; revokedLease?: boolean; run: RunDto;
@@ -773,7 +773,7 @@ export function controlRun(
 }
 
 export function listTaskRuns(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string; nowIso?: string },
 ): { runs: RunDto[]; activeRun: RunDto | null } {
   const now = input.nowIso ?? new Date().toISOString();
@@ -790,7 +790,7 @@ export function listTaskRuns(
 }
 
 export function getRunDetail(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { runId: string; actorId: string; attempt?: number; nowIso?: string },
 ): { run: RunDto; events: RunEventDto[] } {
   const now = input.nowIso ?? new Date().toISOString();
@@ -802,7 +802,7 @@ export function getRunDetail(
 }
 
 export function resumeWaitingInputRunForFeedback(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; actorId: string; commentId: string; nowIso?: string },
 ): { woken: boolean; runId?: string } {
   const now = input.nowIso ?? new Date().toISOString();
@@ -866,7 +866,7 @@ export type WorkloadRunItem = RunDto & {
 };
 
 export function getAgentWorkload(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId?: string; actorId: string; view?: AgentWorkloadView; nowIso?: string },
 ): { runs: WorkloadRunItem[]; summary: WorkloadSummary; botLoad: BotLoadSummary[] } {
   const now = input.nowIso ?? new Date().toISOString();
@@ -985,7 +985,7 @@ function parseAcceptanceCriteria(data: Record<string, unknown>): string[] {
 }
 
 export function claimNextRun(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     actorId: string;

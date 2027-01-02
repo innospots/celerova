@@ -48,3 +48,6 @@ apps/web-shell/public/modules/
 apps/web-shell/dist-module/
 .superpowers/
 .data/
+.open-next/
+.wrangler/
+apps/web-shell/src/cloudflare/pactor-virtual-fs-data.ts

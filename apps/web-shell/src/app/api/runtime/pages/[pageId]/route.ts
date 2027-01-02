@@ -1,3 +1,4 @@
+import { withKvRoute } from "../../../../../backend/kv-route";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -118,7 +119,7 @@ function json(body: unknown, headers: Record<string, string> = {}): Response {
   });
 }
 
-export async function GET(
+async function GET__Inner(
   request: Request,
   context: { params: Promise<{ pageId: string }> },
 ) {
@@ -182,3 +183,5 @@ export async function GET(
     return json(result.resource);
   }
 }
+
+export const GET = withKvRoute(GET__Inner);

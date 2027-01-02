@@ -1,5 +1,5 @@
 import { QueryPolicyError, type FilterAstNode } from '@celerova/task-core';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from '../store/json-database';
 
 const LABEL_FIELD = 'labelIds';
 const EMPTY_GROUP_KEY = '__empty__';
@@ -71,7 +71,7 @@ export function extractLabelFilter(
 }
 
 export function queryLabelGroups(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; whereSql: string; params: unknown[] },
 ): Array<{ key: string; value: string | null; label: string; count: number; totals: { estimate: number | null } }> {
   const sub = `t.id IN (SELECT id FROM task WHERE ${input.whereSql})`;

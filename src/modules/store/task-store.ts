@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import type { StatusSchemeDefinition } from '@celerova/task-core';
 import {
@@ -62,7 +62,7 @@ export interface TaskUpdatePatch {
 }
 
 export function getVisibleTaskContext(
-  db: Database.Database,
+  db: JsonDatabase,
   taskId: string,
   actorId: string,
 ): { row: TaskTableRow; project: ProjectRecord } | null {
@@ -117,7 +117,7 @@ function normalizeEstimate(value: number | null | undefined): number | null {
   return value;
 }
 
-function assertActiveWorkspacePrincipal(db: Database.Database, workspaceId: string, principalId: string | null, reason: string): void {
+function assertActiveWorkspacePrincipal(db: JsonDatabase, workspaceId: string, principalId: string | null, reason: string): void {
   if (principalId === null) return;
   if (typeof principalId !== 'string' || !getWorkspaceRole(db, principalId, workspaceId)) {
     throw new ValidationError(reason);
@@ -131,7 +131,7 @@ function assertDateOrder(startDay: string | null, dueDay: string | null): void {
 }
 
 function writeTaskAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; workspaceId: string; projectId: string; actorId: string; action: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare('INSERT INTO activity (id, task_id, kind, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
@@ -144,7 +144,7 @@ function writeTaskAudit(
 }
 
 export function createTaskInTransaction(
-  db: Database.Database,
+  db: JsonDatabase,
   input: TaskCreateInput,
 ): { row: TaskTableRow; replayed: boolean } {
   return db.transaction(() => {
@@ -226,7 +226,7 @@ export function createTaskInTransaction(
 }
 
 export function updateTaskInTransaction(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; expectedVersion: number; actorId: string; patch: TaskUpdatePatch; now?: () => string },
 ): TaskTableRow {
   return db.transaction(() => {
@@ -303,7 +303,7 @@ export function updateTaskInTransaction(
 }
 
 export function archiveTaskInTransaction(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { taskId: string; expectedVersion: number; actorId: string; now?: () => string },
 ): { taskId: string; version: number } {
   return db.transaction(() => {

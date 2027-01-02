@@ -1,10 +1,11 @@
+import { withKvRoute } from "../../../../backend/kv-route";
 import { NextResponse } from "next/server";
 
 import { findAccount, SESSION_COOKIE } from "@/backend/session";
 import { corsHeaders, corsPreflight } from "@/backend/cors";
 
 /** 演示登录：校验账号 → 写会话 cookie → 返回用户信息 */
-export async function POST(request: Request) {
+async function POST__Inner(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     username?: string;
     password?: string;
@@ -30,3 +31,5 @@ export async function POST(request: Request) {
 
 /** 预检（跨源 POST JSON） */
 export const OPTIONS = corsPreflight;
+
+export const POST = withKvRoute(POST__Inner);

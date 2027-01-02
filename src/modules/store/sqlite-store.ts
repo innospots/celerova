@@ -1,5 +1,13 @@
+import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import Database from 'better-sqlite3';
+import {
+  JsonDatabase,
+  NodeSqliteEngine,
+  importLegacySqliteIntoDb,
+  jsonDirHasData,
+  resolveJsonDirForDbPath,
+  restoreJsonDirIntoDb,
+} from './json-database';
 
 import { canTransition, type StatusSchemeDefinition } from '@celerova/task-core';
 import {
@@ -12,7 +20,7 @@ import { refreshAutoMilestonesAfterTaskChange } from './milestone-store';
 import { emitTaskStatusNotifications } from './notification-store';
 
 export { GuardRejectedError, TaskNotFoundError, VersionConflictError } from './errors';
-export type TaskDatabase = Database.Database;
+export type TaskDatabase = JsonDatabase;
 
 export interface TaskTableRow {
   id: string;
@@ -40,10 +48,21 @@ export interface TaskTableRow {
   parent_id: string | null;
 }
 
-export function openTaskDatabase(dbPath = ':memory:'): Database.Database {
-  const db = new Database(dbPath);
-  if (dbPath !== ':memory:') db.pragma('journal_mode = WAL');
-  runTaskMigrations(db);
+export function openTaskDatabase(dbPath = ':memory:'): JsonDatabase {
+  const jsonDir = resolveJsonDirForDbPath(dbPath);
+  const db = new JsonDatabase(new NodeSqliteEngine(), jsonDir);
+  if (!jsonDir) {
+    runTaskMigrations(db);
+    return db;
+  }
+  if (jsonDirHasData(jsonDir)) {
+    restoreJsonDirIntoDb(db, jsonDir, runTaskMigrations);
+  } else if (fs.existsSync(/* turbopackIgnore: true */ dbPath)) {
+    importLegacySqliteIntoDb(db, dbPath, runTaskMigrations);
+  } else {
+    runTaskMigrations(db);
+    db.flushSync();
+  }
   return db;
 }
 
@@ -71,7 +90,7 @@ export interface SeedTaskInput {
 }
 
 export function upsertFieldIndexValues(
-  db: Database.Database,
+  db: JsonDatabase,
   taskId: string,
   values: Record<string, unknown>,
 ): void {
@@ -109,7 +128,7 @@ export function upsertFieldIndexValues(
   }
 }
 
-export function seedTaskRow(db: Database.Database, row: SeedTaskInput): void {
+export function seedTaskRow(db: JsonDatabase, row: SeedTaskInput): void {
   const now = row.createdAt ?? new Date().toISOString();
   const ownerId = row.ownerId !== undefined
     ? row.ownerId
@@ -163,7 +182,7 @@ export interface TransitionTxInput {
 }
 
 export function transitionTaskInTransaction(
-  db: Database.Database,
+  db: JsonDatabase,
   input: TransitionTxInput,
 ): { taskId: string; statusId: string; statusCategory: string; version: number } {
   const clock = input.now ?? (() => new Date().toISOString());

@@ -1,10 +1,11 @@
+import { withKvRoute } from "../../../../backend/kv-route";
 import { NextResponse } from "next/server";
 
 import { SESSION_COOKIE } from "@/backend/session";
 import { corsHeaders, corsPreflight } from "@/backend/cors";
 
 /** 演示登出：清会话 cookie */
-export async function POST(request: Request) {
+async function POST__Inner(request: Request) {
   const response = NextResponse.json(
     { ok: true },
     { headers: corsHeaders(request) },
@@ -20,3 +21,5 @@ export async function POST(request: Request) {
 
 /** 预检（跨源 POST JSON） */
 export const OPTIONS = corsPreflight;
+
+export const POST = withKvRoute(POST__Inner);

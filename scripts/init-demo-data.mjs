@@ -1,19 +1,16 @@
 #!/usr/bin/env node
 /**
- * 首次安装依赖时离线初始化演示数据（无需预先启动 Next 服务）：
- * - 空库/无任务时：用 Vite SSR 加载 apps/web-shell 的 route.ts 处理器，临时起一个随机端口的本地 HTTP 服务，
- *   复用 scripts/seed-demo-data.mjs 完成全套造数（项目、任务、标签、自定义字段、里程碑、成员/Bot、Run、审核、评论、过滤标签、消息等）。
- * - 非空库（已有未归档任务）默认跳过，绝不重复造数或覆盖已有数据；--force 可手动强制追加造数。
+ * 首次安装依赖时离线初始化演示数据（JSON 文件存储，无需预先启动 Next 服务）：
+ * - 空数据/无任务时：用 Vite SSR 加载 apps/web-shell 的 route.ts 处理器，在进程内临时起一个随机端口的本地 HTTP 服务，
+ *   在同一进程内调用 seed-demo-data.mjs 的 runSeed，复用同一个 JsonDatabase 实例完成全套造数。
+ * - 非空数据（已有未归档任务）默认跳过，绝不重复造数或覆盖已有数据；--force 可手动强制追加造数。
  * - --postinstall 模式下：遇 CI 或 SKIP_DEMO_SEED=1 自动跳过（FORCE_DEMO_SEED=1 可强制），任何异常仅告警并以退出码 0 结束，不阻断依赖安装。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import Database from 'better-sqlite3';
 import { buildLocalPackageAliases } from './local-package-aliases.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,20 +29,19 @@ function resolveDbFile() {
   return path.join(ROOT, '.data', 'tasks.sqlite');
 }
 
-function countActiveTasks(dbFile) {
-  if (!fs.existsSync(dbFile) || fs.statSync(dbFile).size === 0) return 0;
-  const db = new Database(dbFile, { readonly: true, fileMustExist: true });
-  try {
-    const hasTable = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task'").get();
-    if (!hasTable) return 0;
-    try {
-      return db.prepare('SELECT COUNT(*) AS c FROM task WHERE archived_at IS NULL').get().c;
-    } catch {
-      return db.prepare('SELECT COUNT(*) AS c FROM task').get().c;
-    }
-  } finally {
-    db.close();
+function resolveJsonDir(dbFile) {
+  if (process.env.TASK_JSON_DIR && process.env.TASK_JSON_DIR.trim()) {
+    return path.resolve(process.env.TASK_JSON_DIR.trim());
   }
+  return path.resolve(dbFile).replace(/\.(sqlite3?|db)$/i, '') + '-json';
+}
+
+function countActiveTasks(jsonDir) {
+  const taskFile = path.join(jsonDir, 'task.json');
+  if (!fs.existsSync(taskFile)) return 0;
+  const rows = JSON.parse(fs.readFileSync(taskFile, 'utf8'));
+  if (!Array.isArray(rows)) return 0;
+  return rows.filter((r) => r && r.archived_at == null).length;
 }
 
 function resolveViteCreateServer() {
@@ -110,7 +106,7 @@ async function readRequestBody(req) {
   return Buffer.concat(chunks);
 }
 
-async function runSeedAgainstLocalHandlers(dbFile) {
+async function runSeedAgainstLocalHandlers(jsonDir) {
   const apiDir = path.join(ROOT, 'apps', 'web-shell', 'src', 'app', 'api');
   const routes = buildRouteTable(apiDir);
   const viteEntry = resolveViteCreateServer();
@@ -126,7 +122,7 @@ async function runSeedAgainstLocalHandlers(dbFile) {
       alias: [{ find: /^@\//, replacement: shellSrc + '/' }, ...viteAliases],
       dedupe: ['react', 'react-dom'],
     },
-    ssr: { external: ['better-sqlite3'] },
+    ssr: { external: [] },
     server: { middlewareMode: true, hmr: false, watch: null },
   });
 
@@ -194,28 +190,32 @@ async function runSeedAgainstLocalHandlers(dbFile) {
   });
 
   const port = server.address().port;
-  // 提前触发 SQLite 迁移与基础种子（login 接口本身不读写库），确保后续直接 SQL 写表可用
-  const defaultHandlersMod = await vite.ssrLoadModule('/src/modules/server/default-handlers.ts');
-  const migratedDb = defaultHandlersMod.getDefaultTaskDatabase();
-
-  const dbDir = path.dirname(dbFile);
-  const dbBase = path.basename(dbFile).replace(/\.sqlite$/, '');
-  const backupsBefore = new Set(fs.readdirSync(dbDir).filter((f) => f.startsWith(`${dbBase}-backup-before-seed-`)));
-
-  let childStatus = 1;
+  let migratedDb;
+  let ok = false;
   try {
-    log(`已启动进程内临时接口服务（端口 ${port}），开始执行 seed-demo-data.mjs…`);
-    const child = spawn(process.execPath, [path.join(ROOT, 'scripts', 'seed-demo-data.mjs')], {
-      cwd: ROOT,
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        TASK_DB_PATH: dbFile,
-        SEED_BASE_URL: `http://127.0.0.1:${port}`,
-      },
-    });
-    const [code, signal] = await once(child, 'close');
-    childStatus = code ?? (signal ? 1 : 0);
+    const defaultHandlersMod = await vite.ssrLoadModule('/src/modules/server/default-handlers.ts');
+    migratedDb = defaultHandlersMod.getDefaultTaskDatabase();
+
+    const backupsBefore = new Set(
+      fs.existsSync(path.dirname(jsonDir))
+        ? fs.readdirSync(path.dirname(jsonDir)).filter((f) => f.startsWith(`${path.basename(jsonDir)}-backup-before-seed-`))
+        : [],
+    );
+
+    log(`已启动进程内临时接口服务（端口 ${port}），开始执行造数…`);
+    const seedMod = await vite.ssrLoadModule('/scripts/seed-demo-data.mjs');
+    await seedMod.runSeed({ baseUrl: `http://127.0.0.1:${port}`, db: migratedDb });
+    ok = true;
+
+    for (const f of fs.readdirSync(path.dirname(jsonDir))) {
+      if (f.startsWith(`${path.basename(jsonDir)}-backup-before-seed-`) && !backupsBefore.has(f)) {
+        try {
+          fs.rmSync(path.join(path.dirname(jsonDir), f), { recursive: true, force: true });
+        } catch {
+          // ignore cleanup failure
+        }
+      }
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve));
     const g = globalThis;
@@ -233,19 +233,9 @@ async function runSeedAgainstLocalHandlers(dbFile) {
     delete g.__celerovaTaskHandlers;
     delete g.__celerovaProjectHandlers;
     await vite.close();
-
-    // 首次初始化前的空库备份没有保留价值，清理本次运行新增的备份文件
-    for (const f of fs.readdirSync(dbDir)) {
-      if (f.startsWith(`${dbBase}-backup-before-seed-`) && !backupsBefore.has(f)) {
-        try {
-          fs.rmSync(path.join(dbDir, f), { force: true });
-        } catch {
-          // ignore cleanup failure
-        }
-      }
-    }
   }
-  return childStatus;
+  if (!ok) throw new Error('造数未正常完成');
+  return 0;
 }
 
 async function main() {
@@ -261,31 +251,36 @@ async function main() {
   }
 
   const dbFile = resolveDbFile();
-  fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+  const jsonDir = resolveJsonDir(dbFile);
+  fs.mkdirSync(jsonDir, { recursive: true });
 
   let existingCount = 0;
   try {
-    existingCount = countActiveTasks(dbFile);
+    existingCount = countActiveTasks(jsonDir);
   } catch (err) {
-    log('数据库文件读取异常（将尝试通过迁移初始化）：', err instanceof Error ? err.message : String(err));
+    log('JSON 数据读取异常（将尝试通过迁移初始化）：', err instanceof Error ? err.message : String(err));
   }
 
   if (existingCount > 0 && !force) {
-    log(`数据库 ${dbFile} 已有 ${existingCount} 条未归档任务，非首次初始化，跳过造数。`);
+    log(`JSON 数据目录 ${jsonDir} 已有 ${existingCount} 条未归档任务，非首次初始化，跳过造数。`);
+    return;
+  }
+  if (!force && existingCount === 0 && fs.existsSync(dbFile)) {
+    log(`检测到旧版 SQLite 文件 ${dbFile}，将在首次启动时自动迁移导入 JSON，跳过重复造数。`);
     return;
   }
 
   process.env.TASK_DB_PATH = dbFile;
-  log(`开始离线初始化演示数据 → ${dbFile}`);
-  const status = await runSeedAgainstLocalHandlers(dbFile);
+  log(`开始离线初始化演示数据 → ${jsonDir}`);
+  const status = await runSeedAgainstLocalHandlers(jsonDir);
   if (status !== 0) {
-    throw new Error(`seed-demo-data.mjs 退出码 ${status}`);
+    throw new Error(`造数失败，退出码 ${status}`);
   }
 
   try {
     fs.writeFileSync(
-      path.join(path.dirname(dbFile), '.demo-seeded.json'),
-      JSON.stringify({ seededAt: new Date().toISOString(), dbFile }, null, 2),
+      path.join(jsonDir, '.demo-seeded.json'),
+      `${JSON.stringify({ seededAt: new Date().toISOString(), jsonDir }, null, 2)}\n`,
     );
   } catch {
     // marker file optional

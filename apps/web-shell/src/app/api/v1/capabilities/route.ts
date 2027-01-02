@@ -1,8 +1,9 @@
+import { withKvRoute } from "../../../../backend/kv-route";
 import { getShellHandlersForRequest, syncDbPath } from "../../../../backend/task-handlers";
 import { getRunHandlersForActor, getCapabilitiesHandlersForActor } from "../../../../../../../src/modules/server/default-handlers";
 import { resolveBotTokenFromRequest } from "../../../../../../../src/modules/server/bot-auth";
 
-export async function GET(request: Request) {
+async function GET__Inner(request: Request) {
   syncDbPath();
   const tokenRes = resolveBotTokenFromRequest(request);
   if (tokenRes.kind === 'invalid') return Response.json(tokenRes.body, { status: tokenRes.status });
@@ -15,3 +16,5 @@ export async function GET(request: Request) {
   const result = shell.capabilities.handleGetCapabilities();
   return Response.json(result.body, { status: result.status });
 }
+
+export const GET = withKvRoute(GET__Inner);

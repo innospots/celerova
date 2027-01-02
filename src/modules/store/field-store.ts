@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import type { QueryFieldPolicy, FieldValueType as QueryFieldValueType } from '@celerova/task-core';
 import { FieldNotFoundError, ValidationError, VersionConflictError } from './errors';
@@ -148,22 +148,22 @@ function rowToOption(row: FieldOptionRow): FieldOptionRecord {
   };
 }
 
-function listOptions(db: Database.Database, fieldId: string): FieldOptionRecord[] {
+function listOptions(db: JsonDatabase, fieldId: string): FieldOptionRecord[] {
   const rows = db.prepare('SELECT * FROM field_option WHERE field_id = ? ORDER BY sort_order ASC, rowid ASC').all(fieldId) as FieldOptionRow[];
   return rows.map(rowToOption);
 }
 
-function getFieldRow(db: Database.Database, workspaceId: string, fieldId: string): FieldDefRow | undefined {
+function getFieldRow(db: JsonDatabase, workspaceId: string, fieldId: string): FieldDefRow | undefined {
   return db.prepare('SELECT * FROM field_def WHERE workspace_id = ? AND id = ?').get(workspaceId, fieldId) as FieldDefRow | undefined;
 }
 
-export function getFieldDefinition(db: Database.Database, workspaceId: string, fieldId: string): FieldDefinitionEntry | null {
+export function getFieldDefinition(db: JsonDatabase, workspaceId: string, fieldId: string): FieldDefinitionEntry | null {
   const row = getFieldRow(db, workspaceId, fieldId);
   return row ? { record: rowToRecord(row), options: listOptions(db, row.id) } : null;
 }
 
 export function listFieldDefinitions(
-  db: Database.Database,
+  db: JsonDatabase,
   workspaceId: string,
   opts?: { includeArchived?: boolean },
 ): FieldDefinitionEntry[] {
@@ -205,13 +205,13 @@ export function fieldToApi(entry: FieldDefinitionEntry): Record<string, unknown>
   };
 }
 
-export function canManageFieldDictionary(db: Database.Database, workspaceId: string, actorId: string): boolean {
+export function canManageFieldDictionary(db: JsonDatabase, workspaceId: string, actorId: string): boolean {
   const role = getWorkspaceRole(db, actorId, workspaceId);
   return role === 'owner' || role === 'admin';
 }
 
 function writeFieldAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; action: string; resourceType: string; resourceId: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -230,7 +230,7 @@ function assertEnumOptionsInput(valueType: FieldValueType, options: FieldOptionI
 }
 
 export function createFieldDefinition(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     actorId: string;
@@ -323,7 +323,7 @@ export function createFieldDefinition(
 }
 
 export function updateFieldDefinition(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     actorId: string;
@@ -455,7 +455,7 @@ export function updateFieldDefinition(
 }
 
 export function setTypeFieldBindings(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     typeId: string;
@@ -496,7 +496,7 @@ export function setTypeFieldBindings(
   })();
 }
 
-export function getTypeFieldBindings(db: Database.Database, workspaceId: string, typeId: string): TypeFieldBinding[] {
+export function getTypeFieldBindings(db: JsonDatabase, workspaceId: string, typeId: string): TypeFieldBinding[] {
   const rows = db.prepare(
     'SELECT field_id, type_id, required, sort_order FROM type_field WHERE workspace_id = ? AND type_id = ? ORDER BY sort_order ASC, rowid ASC',
   ).all(workspaceId, typeId) as Array<{ field_id: string; type_id: string; required: number; sort_order: number }>;
@@ -515,7 +515,7 @@ function normalizeDayString(value: unknown): string | null {
 }
 
 function normalizeScalar(
-  db: Database.Database,
+  db: JsonDatabase,
   record: FieldDefinitionRecord,
   options: FieldOptionRecord[],
   value: unknown,
@@ -572,7 +572,7 @@ function normalizeScalar(
 }
 
 function normalizeFieldValue(
-  db: Database.Database,
+  db: JsonDatabase,
   record: FieldDefinitionRecord,
   options: FieldOptionRecord[],
   value: unknown,
@@ -601,7 +601,7 @@ function normalizeFieldValue(
 }
 
 export function validateCustomDataForTask(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     typeId: string;
@@ -648,7 +648,7 @@ export function validateCustomDataForTask(
   return result;
 }
 
-export function buildCustomQueryFieldPolicies(db: Database.Database, workspaceId: string): QueryFieldPolicy[] {
+export function buildCustomQueryFieldPolicies(db: JsonDatabase, workspaceId: string): QueryFieldPolicy[] {
   const rows = db.prepare(
     "SELECT * FROM field_def WHERE workspace_id = ? AND lifecycle = 'active' AND cardinality = 'single'",
   ).all(workspaceId) as FieldDefRow[];

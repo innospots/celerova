@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import { compileQuerySpec, type FilterAstNode, type QuerySortItem } from '@celerova/task-core';
 import {
@@ -79,7 +79,7 @@ function rowToRecord(row: SavedQueryRow): SavedQueryRecord {
   };
 }
 
-function policiesFor(db: Database.Database, workspaceId: string) {
+function policiesFor(db: JsonDatabase, workspaceId: string) {
   return [...POC_QUERY_FIELDS, ...buildCustomQueryFieldPolicies(db, workspaceId)];
 }
 
@@ -120,7 +120,7 @@ function normalizeInputParts(input: {
   };
 }
 
-function validateFilterSortGroup(db: Database.Database, workspaceId: string, filter: FilterAstNode | null, sort: QuerySortItem[], groupBy: string[], actorId: string): void {
+function validateFilterSortGroup(db: JsonDatabase, workspaceId: string, filter: FilterAstNode | null, sort: QuerySortItem[], groupBy: string[], actorId: string): void {
   if (groupBy.includes('labelIds') && groupBy.length !== 1) throw new ValidationError('group_by_label_only');
   try {
     const labelOut = { sqlParts: [] as string[], params: [] as unknown[] };
@@ -141,7 +141,7 @@ function validateFilterSortGroup(db: Database.Database, workspaceId: string, fil
 }
 
 function writeSavedQueryAudit(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; action: string; queryId: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -152,7 +152,7 @@ function writeSavedQueryAudit(
 }
 
 export function createSavedQuery(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; actorId: string; name: string; icon?: string | null; share?: SavedQueryShare;
     projectIds?: string[]; filter?: FilterAstNode | null; sort?: QuerySortItem[]; groupBy?: string[];
@@ -192,7 +192,7 @@ export function createSavedQuery(
   })();
 }
 
-function loadForEdit(db: Database.Database, workspaceId: string, id: string, actorId: string): SavedQueryRow {
+function loadForEdit(db: JsonDatabase, workspaceId: string, id: string, actorId: string): SavedQueryRow {
   const row = db.prepare('SELECT * FROM saved_query WHERE id = ?').get(id) as SavedQueryRow | undefined;
   if (!row || row.workspace_id !== workspaceId || !getWorkspaceRole(db, actorId, workspaceId)) {
     throw new SavedQueryNotFoundError(id);
@@ -203,7 +203,7 @@ function loadForEdit(db: Database.Database, workspaceId: string, id: string, act
 }
 
 export function updateSavedQuery(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; id: string; actorId: string; expectedVersion: number;
     name?: string; icon?: string | null; share?: SavedQueryShare; projectIds?: string[];
@@ -252,7 +252,7 @@ export function updateSavedQuery(
 }
 
 export function deleteSavedQuery(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; id: string; actorId: string; expectedVersion: number },
 ): void {
   return db.transaction(() => {
@@ -270,7 +270,7 @@ export function deleteSavedQuery(
 }
 
 export function getVisibleSavedQuery(
-  db: Database.Database,
+  db: JsonDatabase,
   workspaceId: string,
   id: string,
   actorId: string,
@@ -283,7 +283,7 @@ export function getVisibleSavedQuery(
 }
 
 export function listSavedQueries(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; scope?: 'all' | 'mine' | 'team' },
 ): SavedQueryRecord[] {
   if (!getWorkspaceRole(db, input.actorId, input.workspaceId)) return [];
@@ -300,7 +300,7 @@ export function listSavedQueries(
   return rows.map(rowToRecord);
 }
 
-export function evaluateSavedQueryHealth(db: Database.Database, record: SavedQueryRecord): SavedQueryHealth {
+export function evaluateSavedQueryHealth(db: JsonDatabase, record: SavedQueryRecord): SavedQueryHealth {
   const policies = policiesFor(db, record.workspaceId);
   const issues: string[] = [];
   const enumFieldIds = new Set(
@@ -380,7 +380,7 @@ export function evaluateSavedQueryHealth(db: Database.Database, record: SavedQue
 }
 
 export function serializeSavedQuery(
-  db: Database.Database,
+  db: JsonDatabase,
   record: SavedQueryRecord,
   actorId: string,
 ): Record<string, unknown> {

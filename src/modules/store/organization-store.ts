@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import {
   PermissionDeniedError,
@@ -60,7 +60,7 @@ export function projectToApi(project: ProjectRecord): ProjectRecord {
 }
 
 export function upsertWorkspaceMember(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId?: string;
     principalId: string;
@@ -81,13 +81,13 @@ export function upsertWorkspaceMember(
   })();
 }
 
-export function setPrincipalStatus(db: Database.Database, principalId: string, status: 'active' | 'disabled'): void {
+export function setPrincipalStatus(db: JsonDatabase, principalId: string, status: 'active' | 'disabled'): void {
   db.prepare('UPDATE principal SET status = ?, updated_at = ? WHERE id = ?')
     .run(status, new Date().toISOString(), principalId);
 }
 
 export function setProjectMember(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { projectId: string; principalId: string; role: ProjectRole; now?: () => string },
 ): void {
   const now = (input.now ?? (() => new Date().toISOString()))();
@@ -96,13 +96,13 @@ export function setProjectMember(
   ).run(input.projectId, input.principalId, input.role, now);
 }
 
-export function getPrincipalStatus(db: Database.Database, principalId: string): string | null {
+export function getPrincipalStatus(db: JsonDatabase, principalId: string): string | null {
   const row = db.prepare('SELECT status FROM principal WHERE id = ?').get(principalId) as { status: string } | undefined;
   return row?.status ?? null;
 }
 
 export function listWorkspaceMembers(
-  db: Database.Database,
+  db: JsonDatabase,
   workspaceId: string,
 ): Array<{ id: string; name: string; kind: string; role: WorkspaceRole }> {
   const rows = db
@@ -117,7 +117,7 @@ export function listWorkspaceMembers(
 }
 
 export function listProjectMembers(
-  db: Database.Database,
+  db: JsonDatabase,
   projectId: string,
 ): Array<{ id: string; name: string; kind: string; role: ProjectRole }> {
   return db
@@ -131,7 +131,7 @@ export function listProjectMembers(
 }
 
 export function getWorkspaceRole(
-  db: Database.Database,
+  db: JsonDatabase,
   actorId: string,
   workspaceId: string,
 ): WorkspaceRole | null {
@@ -144,7 +144,7 @@ export function getWorkspaceRole(
   return membership.role as WorkspaceRole;
 }
 
-export function getProjectRole(db: Database.Database, projectId: string, actorId: string): ProjectRole | null {
+export function getProjectRole(db: JsonDatabase, projectId: string, actorId: string): ProjectRole | null {
   const membership = db
     .prepare('SELECT m.role FROM project_member m WHERE m.project_id = ? AND m.principal_id = ?')
     .get(projectId, actorId) as { role: string } | undefined;
@@ -154,31 +154,31 @@ export function getProjectRole(db: Database.Database, projectId: string, actorId
   return membership.role as ProjectRole;
 }
 
-export function getProjectById(db: Database.Database, projectId: string): ProjectRecord | null {
+export function getProjectById(db: JsonDatabase, projectId: string): ProjectRecord | null {
   const row = db.prepare('SELECT * FROM project WHERE id = ?').get(projectId) as ProjectTableRow | undefined;
   return row ? toProjectRecord(row) : null;
 }
 
-export function canReadProject(db: Database.Database, project: ProjectRecord, actorId: string): boolean {
+export function canReadProject(db: JsonDatabase, project: ProjectRecord, actorId: string): boolean {
   if (!getWorkspaceRole(db, actorId, project.workspaceId)) return false;
   if (project.visibility === 'public') return true;
   if (project.ownerId === actorId) return true;
   return getProjectRole(db, project.id, actorId) !== null;
 }
 
-export function canEditProjectTasks(db: Database.Database, project: ProjectRecord, actorId: string): boolean {
+export function canEditProjectTasks(db: JsonDatabase, project: ProjectRecord, actorId: string): boolean {
   if (project.status !== 'active' || !canReadProject(db, project, actorId)) return false;
   if (project.ownerId === actorId) return true;
   const role = getProjectRole(db, project.id, actorId);
   return role === 'admin' || role === 'editor';
 }
 
-export function canManageProject(db: Database.Database, project: ProjectRecord, actorId: string): boolean {
+export function canManageProject(db: JsonDatabase, project: ProjectRecord, actorId: string): boolean {
   if (!canReadProject(db, project, actorId)) return false;
   return project.ownerId === actorId || getProjectRole(db, project.id, actorId) === 'admin';
 }
 
-export function canCreateProjectInWorkspace(db: Database.Database, workspaceId: string, actorId: string): boolean {
+export function canCreateProjectInWorkspace(db: JsonDatabase, workspaceId: string, actorId: string): boolean {
   const role = getWorkspaceRole(db, actorId, workspaceId);
   return role === 'owner' || role === 'admin' || role === 'member';
 }
@@ -194,7 +194,7 @@ export function buildVisibleProjectScope(
 }
 
 export function listVisibleProjects(
-  db: Database.Database,
+  db: JsonDatabase,
   workspaceId: string,
   actorId: string,
   opts?: { includeArchived?: boolean },
@@ -209,13 +209,13 @@ export function listVisibleProjects(
   return rows.map(toProjectRecord);
 }
 
-function assertActiveWorkspaceOwner(db: Database.Database, workspaceId: string, ownerId: string | null): void {
+function assertActiveWorkspaceOwner(db: JsonDatabase, workspaceId: string, ownerId: string | null): void {
   if (ownerId === null) return;
   if (!getWorkspaceRole(db, ownerId, workspaceId)) throw new ValidationError('invalid_project_owner');
 }
 
 function writeAuditAndOutbox(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; action: string; resourceType: string; resourceId: string; payload: Record<string, unknown>; now: string },
 ): void {
   db.prepare(
@@ -226,7 +226,7 @@ function writeAuditAndOutbox(
 }
 
 export function createProjectRecord(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     name: string;
@@ -267,7 +267,7 @@ export function createProjectRecord(
 }
 
 export function updateProjectRecord(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     projectId: string;
     actorId: string;

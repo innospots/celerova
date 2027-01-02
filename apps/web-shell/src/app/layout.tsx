@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
 
-import type { AppearanceSettings } from "@pactor-app/appearance";
-import { fileSettingsStore } from "@pactor-app/appearance/server";
 import { SkinHeadScript } from "@pactor-app/shell/client";
 
 import { AppToaster } from "../frontend/AppToaster";
+import { DEFAULT_THEME_SKIN } from "../frontend/theme-preference";
 
 import "./globals.css";
-// 聚合样式入口（ui → blocks → chart → chat）：模块页面
-// 使用 chart 组件，必须引入聚合样式而不是仅 ui 分表。
 import "pactor-app/styles.css";
-// 外观设置面板样式
 import "@pactor-app/appearance/styles.css";
 import "@pactor-pro/components/tokens.css";
 import "@pactor-pro/components/styles.css";
@@ -22,27 +18,12 @@ export const metadata: Metadata = {
   description: "Celerova AI Agent 任务协作平台",
 };
 
-/** 外观设置与「外观设置」页 / 模块 API 同源；缺省走宿主基础样式 */
-const appearanceStore = fileSettingsStore(
-  process.env.PACTOR_APPEARANCE_FILE ?? ".data/appearance.json",
-);
-
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const saved = (await appearanceStore.read()) as AppearanceSettings | null;
-  const skin = saved?.appearance?.theme ?? null;
-  const mode = saved?.appearance?.colorMode;
-
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="zh-CN" suppressHydrationWarning className="h-full antialiased">
       <head>
-        {/*
-          首屏防闪烁：以服务端保存的外观设置为准。
-          skin=null 表示明确不使用任何皮肤（Pactor 基础样式），会覆盖
-          localStorage 里的旧 pactor.theme；没有配置文件时才沿用持久化偏好。
-        */}
-        <SkinHeadScript
-          {...(saved ? { skin, ...(mode ? { mode } : {}) } : {})}
-        />
+        {/* 主题以本地存储为准：默认 月魄素灰（yue-po），切换主题写入 localStorage['pactor.theme'] */}
+        <SkinHeadScript defaultSkin={DEFAULT_THEME_SKIN} />
       </head>
       <body className="flex min-h-full flex-col bg-zinc-50 text-zinc-900">
         {children}

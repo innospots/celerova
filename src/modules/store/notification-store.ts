@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import { NotificationNotFoundError, ValidationError } from './errors';
 import { canReadProject, getProjectById, getWorkspaceRole } from './organization-store';
 
-function getPrincipalNameOrId(db: Database.Database, principalId: string): string {
+function getPrincipalNameOrId(db: JsonDatabase, principalId: string): string {
   const row = db.prepare('SELECT name FROM principal WHERE id = ?').get(principalId) as { name: string } | undefined;
   return row?.name ?? principalId;
 }
@@ -89,13 +89,13 @@ export function kindLabel(kind: string): string {
   return KIND_LABELS[kind as NotificationKind] ?? kind;
 }
 
-export function isNotificationEnabled(db: Database.Database, workspaceId: string, principalId: string, kind: NotificationKind): boolean {
+export function isNotificationEnabled(db: JsonDatabase, workspaceId: string, principalId: string, kind: NotificationKind): boolean {
   const row = db.prepare('SELECT enabled FROM notification_preference WHERE workspace_id = ? AND principal_id = ? AND kind = ?')
     .get(workspaceId, principalId, kind) as { enabled: number } | undefined;
   return row ? row.enabled === 1 : true;
 }
 
-function recipientCanReceiveTask(db: Database.Database, workspaceId: string, recipientId: string, taskId: string | null | undefined): boolean {
+function recipientCanReceiveTask(db: JsonDatabase, workspaceId: string, recipientId: string, taskId: string | null | undefined): boolean {
   if (!getWorkspaceRole(db, recipientId, workspaceId)) return false;
   if (!taskId) return true;
   const task = db.prepare('SELECT project_id, workspace_id, archived_at FROM task WHERE id = ?').get(taskId) as
@@ -107,7 +107,7 @@ function recipientCanReceiveTask(db: Database.Database, workspaceId: string, rec
   return true;
 }
 
-function watcherAllowsTaskEvent(db: Database.Database, taskId: string, recipientId: string, taskEventKey: string): boolean {
+function watcherAllowsTaskEvent(db: JsonDatabase, taskId: string, recipientId: string, taskEventKey: string): boolean {
   const row = db.prepare("SELECT events_json FROM task_participant WHERE task_id = ? AND principal_id = ? AND role = 'watcher'")
     .get(taskId, recipientId) as { events_json: string } | undefined;
   if (!row) return true; // 未关注者只受全局偏好约束
@@ -120,7 +120,7 @@ function watcherAllowsTaskEvent(db: Database.Database, taskId: string, recipient
 }
 
 export function emitNotification(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string;
     recipientId: string;
@@ -174,7 +174,7 @@ export function emitNotification(
 }
 
 export function emitCommentNotifications(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; taskId: string; commentId: string; parentCommentId?: string | null;
     actorId: string; mentionPrincipalIds: string[]; bodyText: string; nowIso?: string;
@@ -229,7 +229,7 @@ export function emitCommentNotifications(
 }
 
 export function emitTaskAssignmentNotifications(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; taskId: string; title: string;
     oldOwnerId: string | null; newOwnerId: string | null;
@@ -250,7 +250,7 @@ export function emitTaskAssignmentNotifications(
 }
 
 export function emitTaskStatusNotifications(
-  db: Database.Database,
+  db: JsonDatabase,
   input: {
     workspaceId: string; taskId: string; title: string; ownerId: string | null; executorId: string | null;
     targetCategory: string; fromStatusId: string; toStatusId: string; actorId: string; nowIso?: string;
@@ -289,7 +289,7 @@ export function emitTaskStatusNotifications(
 }
 
 export function getNotificationPreferences(
-  db: Database.Database,
+  db: JsonDatabase,
   workspaceId: string,
   principalId: string,
 ): Record<NotificationKind, boolean> {
@@ -305,7 +305,7 @@ export function getNotificationPreferences(
 }
 
 export function updateNotificationPreferences(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; principalId: string; preferences: Partial<Record<NotificationKind, boolean>> },
 ): Record<NotificationKind, boolean> {
   const prefs = input.preferences;
@@ -330,7 +330,7 @@ export function updateNotificationPreferences(
 }
 
 export function syncOverdueNotifications(
-  db: Database.Database,
+  db: JsonDatabase,
   workspaceId: string,
   recipientId: string,
   todayDay: string,
@@ -358,7 +358,7 @@ function todayInShanghai(nowIso: string): string {
 }
 
 export function listNotifications(
-  db: Database.Database,
+  db: JsonDatabase,
   opts: { workspaceId: string; recipientId: string; category?: string; unreadOnly?: boolean; includeSnoozed?: boolean; nowIso?: string; todayDay?: string },
 ): { notifications: NotificationRecord[]; counts: NotificationCounts } {
   const nowIso = opts.nowIso ?? new Date().toISOString();
@@ -415,7 +415,7 @@ function computeSnoozeUntil(input: { snoozePreset?: string; snoozedUntil?: strin
 }
 
 export function updateNotificationAction(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { id: string; recipientId: string; action: 'read' | 'unread' | 'snooze'; snoozePreset?: string; snoozedUntil?: string; nowIso?: string },
 ): NotificationRecord {
   const row = db.prepare('SELECT * FROM notification WHERE id = ? AND recipient_id = ?').get(input.id, input.recipientId) as NotificationTableRow | undefined;
@@ -436,7 +436,7 @@ export function updateNotificationAction(
 }
 
 export function markNotificationsRead(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; recipientId: string; ids?: string[]; all?: boolean; category?: string; nowIso?: string },
 ): number {
   if (input.ids === undefined && !input.all && !input.category) throw new ValidationError('invalid_read_scope');

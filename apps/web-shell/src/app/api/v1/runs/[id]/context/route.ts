@@ -1,10 +1,11 @@
+import { withKvRoute } from "../../../../../../backend/kv-route";
 import { getShellHandlersForRequest, syncDbPath } from "../../../../../../backend/task-handlers";
 import { getRunHandlersForActor, getCapabilitiesHandlersForActor } from "../../../../../../../../../src/modules/server/default-handlers";
 import { resolveBotTokenFromRequest } from "../../../../../../../../../src/modules/server/bot-auth";
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function GET(request: Request, context: Context) {
+async function GET__Inner(request: Request, context: Context) {
   syncDbPath();
   const { id } = await context.params;
   const tokenRes = resolveBotTokenFromRequest(request);
@@ -18,3 +19,5 @@ export async function GET(request: Request, context: Context) {
   const result = shell.run.handleGetRunContext(id);
   return Response.json(result.body, { status: result.status });
 }
+
+export const GET = withKvRoute(GET__Inner);

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 
 describe('celerova baseline tooling', () => {
-  it('vitest and better-sqlite3 native binding work', () => {
-    const db = new Database(':memory:');
+  it('node:sqlite in-memory SQL execution works', () => {
+    const db = new DatabaseSync(':memory:');
     expect(db.prepare('SELECT 1 + 1 AS v').get()).toEqual({ v: 2 });
     db.close();
   });

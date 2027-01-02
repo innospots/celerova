@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { JsonDatabase } from './json-database';
 
 import { ProjectNotFoundError, ValidationError } from './errors';
 import { canReadProject, getProjectById, listVisibleProjects } from './organization-store';
@@ -29,7 +29,7 @@ function withChain(prevTitle: string): WorkspacePlanItem {
 }
 
 export function generateWorkspacePlanPreview(
-  db: Database.Database,
+  db: JsonDatabase,
   input: { workspaceId: string; actorId: string; message: string; projectId?: string | null },
 ): WorkspacePlanPreviewResult {
   const message = typeof input.message === 'string' ? input.message.trim() : '';
